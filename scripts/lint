@@ -1,0 +1,46 @@
+#!/usr/bin/env sh
+set -eu
+
+# Naming lint gate (banned-term check) — runs regardless of build tool detected below.
+# Stack-specific implementation lives under scripts/<stack>/lint-naming.py. Dispatch by
+# detected build system so this wrapper stays stack-agnostic.
+if [ -x ./gradlew ] || [ -f pom.xml ]; then
+  if [ -x scripts/java/lint-naming.py ]; then
+    python3 scripts/java/lint-naming.py src/main/java 2>/dev/null || python3 scripts/java/lint-naming.py
+  fi
+elif [ -f go.mod ]; then
+  if [ -x scripts/golang/lint-naming.py ]; then
+    python3 scripts/golang/lint-naming.py internal 2>/dev/null || python3 scripts/golang/lint-naming.py
+  fi
+elif [ -f package.json ]; then
+  if [ -x scripts/nextjs/lint-naming.py ]; then
+    python3 scripts/nextjs/lint-naming.py app features 2>/dev/null || python3 scripts/nextjs/lint-naming.py
+  fi
+fi
+
+if [ -x ./gradlew ]; then
+  if ./gradlew tasks --all | grep -q " check"; then
+    ./gradlew check
+  else
+    ./gradlew test
+  fi
+elif [ -f pom.xml ]; then
+  mvn verify
+elif [ -f go.mod ]; then
+  go vet ./...
+  if command -v golangci-lint >/dev/null 2>&1; then
+    golangci-lint run
+  fi
+elif [ -f package.json ]; then
+  if command -v pnpm >/dev/null 2>&1 && [ -f pnpm-lock.yaml ]; then
+    pnpm lint
+  elif command -v yarn >/dev/null 2>&1 && [ -f yarn.lock ]; then
+    yarn lint
+  else
+    npm run lint
+  fi
+else
+  printf '%s\n' "scripts/lint: no build system detected; checking harness docs"
+  grep -q "Agent Guide" AGENTS.md
+  grep -q "Architecture" ARCHITECTURE.md
+fi

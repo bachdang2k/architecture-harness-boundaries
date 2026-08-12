@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""generate-feature-list — sinh feature_list.json từ design/product/feats/FEAT-<PREFIX>-*.md.
+
+Khác SOURCE (tuf-rating-service): boundary này KHÔNG có PRD/US layer riêng — mỗi
+FEAT file là source-of-truth trực tiếp (frontmatter feat_id + §4 Acceptance Criteria).
+Không nhận PRD-ID argument; luôn generate cho toàn bộ boundary hiện tại.
+
+{{FEAT_PREFIX}} placeholder: derive prefix thật từ file thật dưới design/product/feats/
+(frontmatter feat_id hoặc filename) — KHÔNG hardcode, KHÔNG đoán từ basename boundary
+(bài học từ report-service: basename != prefix thật). Script này detect prefix tự động
+từ file đầu tiên tìm thấy.
+"""
+import json
+import re
+import sys
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+
+ROOT = Path(".")
+FEATS_ROOT = ROOT / "design" / "product" / "feats"
+BR_ROOT = ROOT / "design" / "product" / "business-rules"
+HLD_PATH = ROOT / "design" / "design" / "HLD.md"
+OUTPUT = ROOT / "feature_list.json"
+
+FRONTMATTER_RE = re.compile(r"^---\n(.*?)\n---\n", re.DOTALL)
+FEAT_ID_RE = re.compile(r"^FEAT-([A-Z0-9]+)-\d+")
+
+
+def fail(message: str) -> None:
+    print(f"generate-feature-list: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def read_text(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def parse_frontmatter(text: str) -> dict:
+    m = FRONTMATTER_RE.match(text)
+    if not m:
+        return {}
+    fm = {}
+    for line in m.group(1).splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or ":" not in line:
+            continue
+        key, _, value = line.partition(":")
+        key = key.strip()
+        value = value.strip().strip("'\"")
+        if key not in fm:
+            fm[key] = value
+    return fm
+
+
+def extract_title(text: str, fallback: str) -> str:
+    for line in text.splitlines():
+        if line.startswith("# "):
+            title = line[2:].strip()
+            title = re.sub(r"^[\w-]+-\d+\s*—\s*", "", title).strip()
+            return title or fallback
+    return fallback
+
+
+def extract_summary(text: str) -> str:
+    """Lấy đoạn đầu §1 Mục tiêu nghiệp vụ, fallback đoạn văn đầu tiên."""
+    section = re.search(r"^##\s+1\.\s*Mục tiêu nghiệp vụ\s*\n+(.+?)(?:\n\n|\n#)", text,
+                         flags=re.MULTILINE | re.DOTALL)
+    if section:
+        para = " ".join(section.group(1).split())
+        if para:
+            return para[:300]
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped and not stripped.startswith(("#", "|", "-", ">", "```", "---")):
+            return stripped[:300]
+    return "(TBD — refine từ FEAT §1)"
+
+
+def parse_business_rule_refs(text: str) -> list[str]:
+    # frontmatter YAML list `business_rule_refs:\n- BR-x\n- BR-y` không parse được bằng regex
+    # đơn giản ở trên (list block) — parse riêng.
+    m = re.search(r"^business_rule_refs:\s*\n((?:- .+\n)+)", text, re.MULTILINE)
+    if not m:
+        return []
+    return [line.strip("- \n") for line in m.group(1).splitlines() if line.strip()]
+
+
+def priority_from_wave(fm: dict) -> int:
+    try:
+        return int(fm.get("wave", "1"))
+    except ValueError:
+        return 1
+
+
+def detect_prefix(feat_files: list[Path]) -> str:
+    for f in feat_files:
+        m = FEAT_ID_RE.match(f.stem)
+        if m:
+            return m.group(1)
+    fail("could not derive FEAT prefix from any filename under design/product/feats/")
+
+
+def main() -> None:
+    if not FEATS_ROOT.is_dir():
+        fail(f"missing {FEATS_ROOT}")
+
+    all_feat_files = sorted(FEATS_ROOT.glob("FEAT-*.md"))
+    if not all_feat_files:
+        fail(f"no FEAT-<PREFIX>-*.md files found under {FEATS_ROOT}")
+
+    prefix = detect_prefix(all_feat_files)
+    id_pattern = re.compile(rf"^FEAT-{re.escape(prefix)}-\d+$")
+    feat_files = [f for f in all_feat_files if FEAT_ID_RE.match(f.stem) and FEAT_ID_RE.match(f.stem).group(1) == prefix]
+
+    features = []
+    for feat_file in feat_files:
+        text = read_text(feat_file)
+        fm = parse_frontmatter(text)
+        feature_id = fm.get("feat_id") or feat_file.stem
+        if not id_pattern.match(feature_id):
+            m = re.match(rf"^(FEAT-{re.escape(prefix)}-\d+)", feat_file.stem)
+            feature_id = m.group(1) if m else feat_file.stem
+        title = extract_title(text, feature_id)
+        br_refs = parse_business_rule_refs(text)
+
+        features.append(
+            {
+                "id": feature_id,
+                "title": title,
+                "summary": extract_summary(text),
+                "priority": priority_from_wave(fm),
+                "source_refs": {
+                    "feat": [str(feat_file)],
+                    "br": [str(BR_ROOT / f"{b}.md") for b in br_refs] if br_refs else [],
+                    "hld": [str(HLD_PATH)] if HLD_PATH.is_file() else [],
+                },
+                "passes": False,
+                "pipeline_status": "pending",
+                "test_cases_file": None,
+            }
+        )
+
+    tz = timezone(timedelta(hours=7))
+    data = {
+        "schema_version": "2.1",
+        "schema_note": "v2.1-boundary: state machine + định hướng nghiệp vụ. "
+                        "summary = mô tả ngắn cho agent. features[].dod = DoD CỤ THỂ per-feature "
+                        "(business invariants / hld_flow / coding_rules ưu tiên / test_gate) — "
+                        "designer điền khi feature vào pipeline (validator enforce). "
+                        "CẤM acceptance_criteria/test_steps/layers/data_flow inline. "
+                        "KHÁC SOURCE: source_refs dùng feat/br/hld (không us/lld/prd) — boundary này "
+                        "không có PRD/US layer riêng, FEAT §4 AC là canonical.",
+        "boundary": "{{BOUNDARY_NAME}}",
+        "generated_from": {
+            "primary_sources": [str(f) for f in feat_files],
+            "supporting_sources": [str(HLD_PATH)] if HLD_PATH.is_file() else [],
+            "generated_at": datetime.now(tz).isoformat(timespec="seconds"),
+        },
+        "features": sorted(features, key=lambda item: (item["priority"], item["id"])),
+    }
+
+    OUTPUT.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"generate-feature-list: wrote {OUTPUT} ({len(features)} features, prefix=FEAT-{prefix}-)")
+
+
+if __name__ == "__main__":
+    main()

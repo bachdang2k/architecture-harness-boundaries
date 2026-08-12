@@ -1,0 +1,24 @@
+<!-- Đây là ví dụ minh họa format — TARGET thật khi port sẽ có design/** riêng, KHÔNG dùng file này làm nguồn thật. -->
+
+# BR-{{slug}}-001 — {{Tên rule ngắn gọn}}
+
+## Rule
+
+{{Phát biểu rule rõ ràng, 1-3 câu, đủ để làm nguồn cho test-designer sinh test case.}}
+
+## Severity
+
+`CORNERSTONE` (không bao giờ được vi phạm) | `NORMAL` (áp dụng nhưng có thể override có lý do)
+
+## Rationale
+
+{{Tại sao rule này tồn tại — quy định pháp lý, quyết định kiến trúc, bài học từ incident, v.v.}}
+
+## Áp dụng ở
+
+- Feature: `FEAT-{{FEAT_PREFIX}}-001`
+- Layer: {{domain | application | infrastructure — nơi rule này enforce}}
+
+## Ví dụ vi phạm
+
+{{Mô tả ngắn 1 case cụ thể vi phạm rule này, để reviewer/test dễ nhận diện.}}

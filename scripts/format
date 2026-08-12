@@ -1,0 +1,25 @@
+#!/usr/bin/env sh
+set -eu
+
+if [ -x ./gradlew ]; then
+  if ./gradlew tasks --all | grep -q " spotlessApply"; then
+    ./gradlew spotlessApply
+  else
+    printf '%s\n' "scripts/format: no known Gradle formatter task; skipping"
+  fi
+elif [ -f go.mod ]; then
+  gofmt -l -w .
+  if command -v goimports >/dev/null 2>&1; then
+    goimports -w .
+  fi
+elif [ -f package.json ]; then
+  if command -v pnpm >/dev/null 2>&1 && [ -f pnpm-lock.yaml ]; then
+    pnpm format
+  elif command -v yarn >/dev/null 2>&1 && [ -f yarn.lock ]; then
+    yarn format
+  else
+    npm run format
+  fi
+else
+  printf '%s\n' "scripts/format: no build system detected; skipping"
+fi

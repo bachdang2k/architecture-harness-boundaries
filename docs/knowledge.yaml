@@ -1,0 +1,26 @@
+# Project Knowledge — world model cô đọng của {{BOUNDARY_NAME}} ("cái gì đang ĐÚNG hiện hành")
+# Statement+pointer trên source-of-truth chi tiết (design/**); dùng cho conflict-check CR/decision mới
+# (skill change-request-creator Bước 2.5, nếu boundary đã bootstrap CR flow).
+#
+# Đúc kết pattern từ SOURCE port (tuf-rating-service `docs/knowledge.yaml`) — schema/process port
+# nguyên, KHÔNG port bất kỳ node/fact nghiệp vụ nào của SOURCE hay 3 target Java đã port
+# (api-messaging-gen-service/messaging-push-service/report-service). Schema-valid empty state — điền
+# node thật khi boundary có quyết định cross-feature cần track.
+#
+# Quy tắc (BẮT BUỘC):
+# - SCOPE GUARD: chỉ invariant CROSS-FEATURE / decision-derived; behavior 1 feature → feature_list.json /
+#   design/product/feats/FEAT-*.md §4.
+# - CAP: ≤ 300 dòng VÀ ≤ 40 node active (linter fail nếu vượt); statement ≤ 2 câu.
+# - MUTATION chỉ qua 2 cửa: bootstrap ban đầu (distill quyết định nền tảng) + CR completed (nếu boundary
+#   có `docs/change-requests/cr-registry.yaml` — node ghi `knowledge_updates`). Sửa tay ngoài 2 cửa =
+#   VIOLATION.
+# - Node obsolete GIỮ VĨNH VIỄN + `superseded_by`; ID không reuse.
+# - REF DIRECTION: `source` CHỈ trỏ SoT durable (`design/**`, `AGENTS.md`, `docs/agent/{{STACK}}-kb/**`,
+#   CR-NNN/KN-NNN), KHÔNG trỏ artifact (handoff/exec-plan/review report). `origin` = LABEL provenance
+#   (ADR/decision ID), không phải link.
+# - KHÔNG copy schema/payload/rule text dài — `source` trỏ SoT chi tiết, KHÔNG duplicate nội dung.
+
+schema_version: "1.0"
+service: "{{BOUNDARY_NAME}}"
+
+nodes: []

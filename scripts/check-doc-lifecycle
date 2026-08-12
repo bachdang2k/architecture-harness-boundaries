@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""check-doc-lifecycle — drift linter cho doc lifecycle.
+
+Writer = skill feature-closeout; script này là verifier bắt khi writer bị skip.
+
+Checks (chỉ QUAN HỆ ĐÃ KHAI BÁO — không suy diễn):
+  C1  Feature terminal (passes=true hoặc closed) → không còn loop doc active mang
+      feature-id ở root docs/review|handoffs|test-reports|bugfixes (phải archive
+      sang completed/).
+  C4  Checklist v2 (docs/review/checklist-*.yaml) status=terminal còn ở root →
+      archive sang docs/review/completed/.
+
+CR registry (docs/change-requests/cr-registry.yaml) / world model (docs/knowledge.yaml):
+checks C2/C3/C5/C6 (registry-dependent) skip gracefully nếu 2 file đó không tồn
+tại, KHÔNG báo lỗi. Nếu boundary bootstrap CR registry, các check đó cần được
+port lại đầy đủ (xem .claude/skills/change-request-creator/SKILL.md §bootstrap path).
+
+Usage:
+  scripts/check-doc-lifecycle          # exit 1 nếu có finding
+  scripts/check-doc-lifecycle --warn   # in finding, luôn exit 0
+"""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LOOP_DIRS = ["docs/review", "docs/handoffs", "docs/test-reports", "docs/bugfixes"]
+SKIP_NAMES_PREFIXES = ("README.md", "_TEMPLATE", ".gitkeep")
+
+findings = []
+
+
+def find(code: str, msg: str) -> None:
+    findings.append(f"[{code}] {msg}")
+
+
+def load_feature_list():
+    import json
+    path = ROOT / "feature_list.json"
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def loop_files():
+    out = []
+    for d in LOOP_DIRS:
+        p = ROOT / d
+        if not p.is_dir():
+            continue
+        for f in p.iterdir():
+            if f.is_file() and not any(f.name.startswith(pfx) for pfx in SKIP_NAMES_PREFIXES):
+                out.append(f)
+    return out
+
+
+def c1_loop_docs_of_terminal_features(data, files):
+    for feat in data.get("features", []):
+        terminal = feat.get("passes") is True or feat.get("pipeline_status") == "closed"
+        if not terminal:
+            continue
+        token = feat["id"].lower()  # vd feat-<prefix>-001
+        for f in files:
+            if token in f.name.lower():
+                find("C1", f"{feat['id']} đã terminal nhưng loop doc còn active: "
+                           f"{f.relative_to(ROOT)} — archive sang completed/")
+
+
+def c4_terminal_checklists():
+    review = ROOT / "docs" / "review"
+    if not review.is_dir():
+        return
+    for f in sorted(review.glob("checklist-*.yaml")):
+        try:
+            import yaml
+            status = (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("status")
+        except Exception:  # noqa: BLE001
+            status = None
+        if status == "terminal":
+            find("C4", f"{f.relative_to(ROOT)} status=terminal còn ở root — "
+                       f"archive sang docs/review/completed/")
+
+
+def main() -> int:
+    warn_only = "--warn" in sys.argv[1:]
+    data = load_feature_list()
+    if data is None:
+        print("check-doc-lifecycle: feature_list.json không tồn tại — skip", file=sys.stderr)
+        return 0
+    files = loop_files()
+    c1_loop_docs_of_terminal_features(data, files)
+    c4_terminal_checklists()
+
+    cr_registry = ROOT / "docs" / "change-requests" / "cr-registry.yaml"
+    knowledge = ROOT / "docs" / "knowledge.yaml"
+    if not cr_registry.is_file() and not knowledge.is_file():
+        print("check-doc-lifecycle: CR registry/knowledge.yaml chưa tồn tại cho boundary này — "
+              "skip C2/C3/C5/C6 (registry-dependent checks)", file=sys.stderr)
+
+    if findings:
+        for f in findings:
+            print(f"check-doc-lifecycle: {f}", file=sys.stderr)
+        print(f"check-doc-lifecycle: {len(findings)} finding(s)"
+              f"{' (warn mode — không block)' if warn_only else ''}", file=sys.stderr)
+        return 0 if warn_only else 1
+    print("check-doc-lifecycle: ok — không có doc-lifecycle drift")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

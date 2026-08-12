@@ -1,0 +1,83 @@
+<!-- Đây là ví dụ minh họa format — TARGET thật khi port sẽ có design/** riêng, KHÔNG dùng file này làm nguồn thật. -->
+
+# Domain Model — `{{BOUNDARY_NAME}}`
+
+## 1. Aggregates
+
+### 1.1 `{{AggregateName}}` (root aggregate)
+
+{{Mô tả invariant chính, field quan trọng.}}
+
+## 2. Value objects
+
+{{Danh sách value object thuần, immutable.}}
+
+## 3. State machines
+
+### 3.1 `{{AggregateName}}.status`
+
+```
+{{STATE_A}} → {{STATE_B}} → {{STATE_C}}
+```
+
+{{Forward-only hay cho phép loop-back — ghi rõ.}}
+
+## 4. Aggregate boundary & transactional invariants
+
+{{Invariant nào phải giữ trong 1 transaction.}}
+
+## 5. Relationship diagram (ERD-level)
+
+{{Mô tả quan hệ giữa các aggregate/entity.}}
+
+## 6. Domain events (internal + published)
+
+{{Event nào aggregate này phát ra.}}
+
+## 7. Domain services
+
+{{Nếu có cross-aggregate logic cần domain service riêng.}}
+
+## 8. Repository contracts (internal)
+
+{{Interface repository domain cần — chỉ khi có seam thật, xem coding-rules.md Adaptation.}}
+
+## 9. Anti-corruption layer
+
+{{Nếu boundary này nhận input từ hệ thống ngoài với model khác, mapping ở đâu.}}
+
+## 10. BR cross-reference
+
+| Aggregate/Method | BR liên quan |
+|---|---|
+| `{{AggregateName}}.{{method}}` | `BR-{{slug}}-001` |
+
+## 11. Cross-boundary consumer
+
+{{Boundary nào khác consume event/data từ đây.}}
+
+## 12. Consistency & concurrency
+
+{{Map về HLD §5.}}
+
+## 13. Ubiquitous language
+
+| Term | Định nghĩa |
+|---|---|
+| {{term}} | {{định nghĩa ngắn}} |
+
+## 14. Assumptions & Open Questions
+
+### 14.1 Assumptions
+
+- {{giả định}}
+
+### 14.2 Open Questions
+
+- {{câu hỏi chưa chốt}}
+
+## 15. Change log
+
+| Date | Change | By |
+|---|---|---|
+| {{YYYY-MM-DD}} | Initial | {{author}} |

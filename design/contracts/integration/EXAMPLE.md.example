@@ -1,0 +1,35 @@
+<!-- Đây là ví dụ minh họa format — TARGET thật khi port sẽ có design/** riêng, KHÔNG dùng file này làm nguồn thật. -->
+
+# Integration Contract — `{{external-system-name}}`
+
+## 1. Purpose
+
+{{Boundary này gọi hệ thống ngoài để làm gì.}}
+
+## 2. Connection
+
+- Base URL / endpoint: `{{url hoặc placeholder}}`
+- Protocol: {{HTTP/gRPC/...}}
+- Auth: {{cơ chế xác thực — KHÔNG ghi credential thật}}
+
+## 3. Operations
+
+| Operation | Method/RPC | Purpose | Timeout |
+|---|---|---|---|
+| `{{operation}}` | {{POST /path}} | {{mô tả}} | {{giây}} |
+
+## 4. Error handling
+
+- Retry: {{điều kiện retry — chỉ 5xx/timeout, KHÔNG 4xx}}
+- Circuit breaker: {{có/không, cơ chế}}
+- Fallback: {{hành vi khi hệ thống ngoài down}}
+
+## 5. Rate limits
+
+{{Giới hạn request/giây nếu có.}}
+
+## 6. Change log
+
+| Date | Change | By |
+|---|---|---|
+| {{YYYY-MM-DD}} | Initial | {{author}} |

@@ -1,0 +1,36 @@
+<!-- Đây là ví dụ minh họa format — TARGET thật khi port sẽ có design/** riêng, KHÔNG dùng file này làm nguồn thật. -->
+
+# Data Contract — `{{table_or_collection_name}}`
+
+## 1. Purpose
+
+{{Entity này lưu gì, tại sao cần.}}
+
+## 2. Schema
+
+| Column | Type | Nullable | Constraint | Mô tả |
+|---|---|---|---|---|
+| `id` | {{string UUID/ULID hoặc bigint}} | Không | PK | Định danh |
+| `{{field}}` | {{type}} | {{Có/Không}} | {{constraint}} | {{mô tả}} |
+| `created_at` | timestamp | Không | | Audit field |
+| `updated_at` | timestamp | Không | | Audit field |
+
+## 3. Indexes
+
+| Index | Columns | Purpose |
+|---|---|---|
+| `{{idx_name}}` | `{{columns}}` | {{lý do}} |
+
+## 4. Retention
+
+{{Chính sách giữ dữ liệu.}}
+
+## 5. Ownership
+
+Boundary sở hữu write authority duy nhất: `{{BOUNDARY_NAME}}`.
+
+## 6. Change log
+
+| Date | Change | By |
+|---|---|---|
+| {{YYYY-MM-DD}} | Initial | {{author}} |

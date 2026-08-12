@@ -1,0 +1,59 @@
+<!-- Đây là ví dụ minh họa format — TARGET thật khi port sẽ có design/** riêng, KHÔNG dùng file này làm nguồn thật. -->
+
+---
+feat_id: FEAT-{{FEAT_PREFIX}}-001
+wave: 1
+business_rule_refs:
+- BR-{{slug}}-001
+---
+
+# FEAT-{{FEAT_PREFIX}}-001-{{kebab-slug}} — {{Tên feature ngắn gọn}}
+
+## 1. Mục tiêu nghiệp vụ
+
+{{Feature này giải quyết vấn đề gì, cho ai, tại sao cần — 3-5 câu.}}
+
+## 2. Persona dùng tính năng
+
+{{Ai/hệ thống nào tương tác với feature này.}}
+
+## 3. User story
+
+{{Là <role>, tôi muốn <hành động>, để <lợi ích>.}}
+
+## 4. Tiêu chí chấp nhận (Acceptance Criteria)
+
+### AC-1: {{Mô tả ngắn happy path}}
+
+{{Given/When/Then hoặc mô tả điều kiện + kết quả mong đợi.}}
+
+### AC-2: {{Mô tả ngắn edge case}}
+
+{{...}}
+
+## 5. Quy tắc liên quan
+
+- `BR-{{slug}}-001` — {{tóm tắt}}
+
+## 6. Ngoài phạm vi
+
+{{Những gì feature này KHÔNG làm — quan trọng để test-designer biết không test gì.}}
+
+## 7. Câu hỏi cần Business Authority xác nhận
+
+### Đã chốt
+- {{câu hỏi}} → {{quyết định}}
+
+### Còn mở
+- {{câu hỏi chưa chốt}}
+
+## 8. References
+
+- HLD: `design/design/HLD.md §{{section}}`
+- Event contract: `design/contracts/event/{{name}}.md`
+
+## 9. Change log
+
+| Date | Change | By |
+|---|---|---|
+| {{YYYY-MM-DD}} | Initial | {{author}} |

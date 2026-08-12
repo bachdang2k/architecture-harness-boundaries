@@ -1,0 +1,111 @@
+<!-- Đây là ví dụ minh họa format — TARGET thật khi port sẽ có design/** riêng, KHÔNG dùng file này làm nguồn thật. -->
+
+---
+type: manifest
+artifact_kind: boundary-manifest
+boundary: "{{BOUNDARY_NAME}}"
+wave: 1
+status: ACTIVE
+generated_at: "{{ISO-8601 timestamp}}"
+tier: T2
+stack: "{{java|golang|nextjs}}"
+---
+
+# MANIFEST — `{{BOUNDARY_NAME}}` — Wave 1
+
+> Field `stack` (BẮT BUỘC — mới so với SOURCE gốc) — quyết định `docs/agent/{{stack}}-kb/` nào áp dụng
+> (xem `AGENTS.md` Level 0 Stack Resolver).
+
+---
+
+## 1. Wave focus
+
+- **Wave**: 1
+- **Target**: `{{BOUNDARY_NAME}}`
+- **Owner agent**: `agent-dev-{{BOUNDARY_NAME}}`
+- **Test scope**: required=['unit', 'component'], conditional=['integration', 'e2e']
+
+---
+
+## 2. Features in scope
+
+| FEAT file | FEAT ID | Path |
+|---|---|---|
+| {{feature title}} | `FEAT-{{FEAT_PREFIX}}-001` | `design/product/feats/FEAT-{{FEAT_PREFIX}}-001.md` |
+
+---
+
+## 3. Contracts to ratify
+
+| Contract | Role | Hash (signed) |
+|---|---|---|
+| `contracts/event/{{name}}.md` | produce \| consume | `{{hash}}` \| `UNSIGNED` |
+
+If hash = UNSIGNED → ratify contract trước khi DEV bắt đầu implement dựa trên nó.
+
+---
+
+## 4. Exit criteria
+
+**Universal:**
+- Build green (cmd đọc từ §7 Spawn parameters `build_cmd`)
+- Lint green (cmd đọc từ §7 Spawn parameters `lint_cmd`)
+- Test green (cmd đọc từ §7 Spawn parameters `test_cmd`)
+- Coverage tối thiểu theo policy TARGET (nếu có)
+- All FEAT AC pass
+- Contract signatures stable (no drift)
+
+---
+
+## 5. File allowlist (agent IS allowed to read)
+
+### Target-local
+```
+CHARTER.md
+MANIFEST.md (this file)
+design/HLD.md
+design/domain-model.md
+design/decisions/ADR-*.md
+product/business-rules/BR-*.md  (relevant)
+product/epics/EP-*.md           (related)
+```
+
+### Root policy (always)
+```
+CLAUDE.md
+AGENTS.md
+```
+
+---
+
+## 6. File denylist (explicit block)
+
+```
+boundaries/<other>/**       # Other boundaries — read qua contract only
+```
+
+---
+
+## 7. Spawn parameters
+
+```yaml
+agent_active: agent-dev-{{BOUNDARY_NAME}}
+boundary_active: {{BOUNDARY_NAME}}
+owned_paths:
+  - "{{package/module path theo stack thật}}"
+question_budget: 3
+contract_signatures_path: design/tracking/contract-signatures.json
+# Build/lint/test commands theo STACK thật — xem scripts/{{STACK}}/ và
+# docs/agent/{{STACK}}-kb/dev-kb/library-ref.md cho toolchain cụ thể.
+build_cmd: "{{lệnh build thật}}"
+lint_cmd: "{{lệnh lint thật}}"
+test_cmd: "{{lệnh test thật}}"
+```
+
+---
+
+## 8. Change log (this MANIFEST)
+
+| Date | Wave | Change | By |
+|---|---|---|---|
+| {{YYYY-MM-DD}} | 1 | Initial | {{author}} |

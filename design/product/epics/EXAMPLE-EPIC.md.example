@@ -1,0 +1,25 @@
+<!-- Đây là ví dụ minh họa format — TARGET thật khi port sẽ có design/** riêng, KHÔNG dùng file này làm nguồn thật. -->
+
+# EP-{{FEAT_PREFIX}}-001 — {{Tên epic ngắn gọn}}
+
+## 1. Mục tiêu
+
+{{Epic này giải quyết vấn đề nghiệp vụ gì, trong 2-3 câu.}}
+
+## 2. Features thuộc epic
+
+| FEAT ID | Tên | Status |
+|---|---|---|
+| `FEAT-{{FEAT_PREFIX}}-001` | {{tên feature}} | PLANNED \| IN_PROGRESS \| DONE |
+
+## 3. Phạm vi / Ngoài phạm vi
+
+### Trong phạm vi
+- {{hạng mục}}
+
+### Ngoài phạm vi
+- {{non-goal}}
+
+## 4. Dependencies
+
+- {{epic/boundary khác cần hoàn thành trước, nếu có}}

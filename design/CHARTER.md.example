@@ -1,0 +1,106 @@
+<!-- Đây là ví dụ minh họa format — TARGET thật khi port sẽ có design/** riêng, KHÔNG dùng file này làm nguồn thật. -->
+
+---
+type: charter
+artifact_kind: boundary-charter
+boundary: "{{BOUNDARY_NAME}}"
+status: ACTIVE
+version: 1
+tier: T1
+owner_authority: Architecture Authority + Business Authority
+last_reviewed: "{{YYYY-MM-DD}}"
+wave: 1
+---
+
+# CHARTER — `{{BOUNDARY_NAME}}`
+
+> **Source-of-truth** cho boundary này. Khi conflict với HLD/ADR/code → CHARTER thắng.
+> Chỉ Architecture + Business Authority được modify (CR MODERATE+).
+
+---
+
+## 1. Mission
+
+{{Mô tả ngắn gọn boundary này làm gì — 3-5 câu, nêu rõ vai trò trong hệ thống, luồng nghiệp vụ chính.}}
+
+---
+
+## 2. Owned data
+
+Entities boundary sở hữu **duy nhất** (write authority).
+
+| Entity | Semantic + column highlights | Retention | Lifecycle |
+|---|---|---|---|
+| `{{ENTITY_NAME}}` | {{mô tả ngắn}} | {{retention policy}} | {{state machine tóm tắt}} |
+
+**KHÔNG sở hữu** (boundary khác own, chỉ read qua contract):
+- `{{OTHER_ENTITY}}` — {{boundary khác}} own.
+
+---
+
+## 3. Capabilities exposed
+
+| # | Capability | Loại contract | Contract ref | Consumers/Producers |
+|---|---|---|---|---|
+| 1 | **CAP-{{FEAT_PREFIX}}-01** — {{mô tả}} | event (producer) \| event (subscriber) \| REST API \| external HTTP | `contracts/event/{{name}}.md` | {{boundary khác}} |
+
+---
+
+## 4. Capabilities consumed
+
+| # | Consumed from | Via | Signed? | Why |
+|---|---|---|---|---|
+| 1 | `{{other-boundary}}` — event `{{event-name}}` | `contracts/event/{{name}}.md` | ⏳ pending / ✅ signed | {{lý do cần}} |
+
+---
+
+## 5. Epics owned
+
+| Epic | Mô tả | Status |
+|---|---|---|
+| `EP-{{FEAT_PREFIX}}-001` | {{mô tả epic}} | PLANNED \| ACTIVE \| DONE |
+
+---
+
+## 6. Business rules (high-level)
+
+> Chi tiết per-rule trong `product/business-rules/BR-*.md`. File này list để onboarding.
+
+| BR-ID | Tóm tắt | Severity |
+|---|---|---|
+| `BR-{{slug}}-001` | {{tóm tắt rule}} | CORNERSTONE \| NORMAL |
+
+CORNERSTONE rules = không bao giờ được vi phạm, kể cả khi có conflict với ADR/SPEC/legacy.
+
+---
+
+## 7. NON-NEGOTIABLES (boundary-specific)
+
+Ngoài universal NON-NEGOTIABLES (xem `AGENTS.md`), boundary này thêm:
+
+1. {{Non-negotiable cụ thể — vd "KHÔNG expose REST API công khai", "Secret KHÔNG hardcode default"}}.
+
+Vi phạm → CR MODERATE+ + Architecture Authority approve mới được override.
+
+---
+
+## 8. Owned directories
+
+```
+{{package/module path theo stack — vd src/main/java/com/example/{{boundary}}/** hoặc internal/** hoặc app/+features/**}}
+```
+
+---
+
+## 9. Lifecycle status
+
+| Status | Trigger | Allowed actions |
+|---|---|---|
+| PROPOSED | Discovery | Charter authoring |
+| DRAFT | Skeleton committed | Refine |
+| DESIGNING | Charter DRAFT → ACTIVE | HLD + ADR + contract draft |
+| **ACTIVE** | First wave include boundary | Full execution lifecycle |
+| MAINTENANCE | Feature complete | Only FIX + minor enhancement |
+| ARCHIVED | Decommissioned | Code marked deprecated |
+
+Current: **{{status hiện tại}}**

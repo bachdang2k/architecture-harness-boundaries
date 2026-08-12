@@ -1,0 +1,37 @@
+# CR Registry — SoT lifecycle cho MỌI change request + decision của {{BOUNDARY_NAME}}
+#
+# Đúc kết pattern từ SOURCE port (tuf-rating-service `docs/change-requests/cr-registry.yaml`) —
+# schema/process port nguyên, KHÔNG port bất kỳ CR/decision node nào của SOURCE hay 3 target Java đã
+# port. Schema-valid empty state — điền node thật khi boundary bootstrap CR flow (xem
+# `.claude/skills/change-request-creator/SKILL.md`).
+#
+# Khái niệm: CR = change request HOẶC decision (gộp — ADR kiểu mới là node type: decision).
+# File này là CANONICAL cho status. CR md / ADR md / scope-analysis / checklist = artifact
+# point-in-time (hồ sơ chi tiết lúc thực thi) — xoá/archive được, KHÔNG phải source-of-truth.
+#
+# Quy tắc:
+# - id: CR-NNN tuần tự, VĨNH VIỄN, không reuse — node khác refer qua links.
+# - type: change   = có code pipeline → gate completed: MỌI feature trong `features`
+#                    đạt test_pass + DoD true (feature_list.json).
+#   type: decision = chỉ chốt hướng, không code → completed ngay khi áp dụng xong.
+# - status: proposed → accepted → implementing → completed
+#           terminal khác: superseded (ghi superseded_by) | withdrawn (ghi reason).
+# - knowledge_check BẮT BUỘC trước khi flip accepted (STOP rule — skill change-request-creator
+#   Bước 2.5): đọc active nodes của file này + docs/knowledge.yaml, ghi checked[] + conflicts[].
+# - Khi completed: move node sang section completed + completed_at + distill outcome
+#   vào docs/knowledge.yaml (ghi id KN vào knowledge_updates; không có gì để distill
+#   → knowledge_updates: none). Writer: skill feature-closeout.
+# - REF DIRECTION (BẮT BUỘC): file này là SoT — CHỈ được refer ngang/lên SoT khác
+#   (CR-NNN, KN-NNN, FEAT-*, design/** §). KHÔNG refer xuống artifact
+#   (CR md/scope-analysis/checklist/exec-plan — sẽ vào completed/ gitignored → dangling).
+#   Chiều ngược bắt buộc: mỗi CR md mang dòng `canonical: ...cr-registry.yaml#CR-NNN`;
+#   tìm artifact của node = grep canonical đó.
+# - Verifier: scripts/check-doc-lifecycle.
+
+schema_version: "1.0"
+service: "{{BOUNDARY_NAME}}"
+next_id: 1
+
+active: []
+
+completed: []

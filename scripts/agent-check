@@ -1,0 +1,40 @@
+#!/usr/bin/env sh
+set -eu
+
+fail() {
+  printf '%s\n' "agent-check: $*" >&2
+  exit 1
+}
+
+require_file() {
+  [ -f "$1" ] || fail "missing required file: $1"
+}
+
+require_dir() {
+  [ -d "$1" ] || fail "missing required directory: $1"
+}
+
+require_file AGENTS.md
+require_file ARCHITECTURE.md
+require_file README.md
+require_file process_agent.md
+require_file design/CHARTER.md
+require_file design/MANIFEST.md
+require_file design/design/HLD.md
+require_file docs/QUALITY.md
+require_file docs/SECURITY.md
+require_file docs/RELIABILITY.md
+require_dir docs/exec-plans/active
+require_dir docs/exec-plans/completed
+
+./scripts/sync-skills --check
+./scripts/check-doc-lifecycle
+./scripts/validate-feature-list
+
+./scripts/lint
+./scripts/test
+
+lines=$(wc -l < process_agent.md | tr -d ' ')
+[ "$lines" -le 400 ] || fail "process_agent.md must stay under 400 lines"
+
+printf '%s\n' "agent-check: ok"

@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""validate-feature-list — schema v2.1-boundary.
+
+feature_list.json = state machine + định hướng nghiệp vụ cho agent:
+- features[].summary: mô tả ngắn nghiệp vụ (BẮT BUỘC — không thay AC).
+- features[].dod: DoD CỤ THỂ per-feature (BẮT BUỘC khi vào pipeline, ≠ pending/closed):
+  business (invariant cốt lõi bind FEAT §4 AC / BR), hld_flow (section cụ thể),
+  coding_rules (rule ưu tiên của feature — scheme R<n>/HEX-<n> canonical, hoặc
+  scheme tương đương của stack — xem docs/agent/{{STACK}}-kb/dev-kb/coding-rules.md),
+  test_gate (100% TC yaml GREEN).
+DoD content chi tiết (AC + test cases) sống trong docs/test-cases/FEAT-<PREFIX>-*.yaml —
+acceptance_criteria/test_steps KHÔNG được tái xuất hiện ở đây (chống drift).
+
+Khác SOURCE: boundary này KHÔNG có prd_id/us/lld layer — root object dùng
+`boundary` thay `prd_id`; source_refs dùng `feat`/`br` thay `us`/`lld`.
+
+Feature ID prefix KHÔNG hardcode trong script này — validator derive prefix từ chính
+feature đầu tiên trong file (mọi feature phải cùng 1 prefix nhất quán).
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+ALLOWED_PIPELINE_STATUS = {
+    "pending",
+    "test_plan_pending",
+    "test_plan_pass",
+    "test_plan_fail",
+    "test_authored",
+    "test_code_pass",
+    "test_code_fail",
+    "dev_done",
+    "review_pass",
+    "review_fail",
+    "test_pass",
+    "test_fail",
+    "closed",
+}
+
+# Field bị cấm trong v2 — nội dung đã move sang TC yaml / HLD.
+FORBIDDEN_FIELDS = {"acceptance_criteria", "test_steps", "layers", "data_flow"}
+
+TC_FILE_OPTIONAL_STATUS = {"pending", "closed"}
+
+
+def fail(message: str) -> None:
+    print(f"validate-feature-list: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        fail(message)
+
+
+def require_str(value, path: str) -> None:
+    require(isinstance(value, str) and value.strip(), f"{path} must be a non-empty string")
+
+
+def require_str_list(value, path: str, allow_empty: bool = False) -> None:
+    require(isinstance(value, list), f"{path} must be a list")
+    if not allow_empty:
+        require(len(value) > 0, f"{path} must not be empty")
+    for index, item in enumerate(value):
+        require_str(item, f"{path}[{index}]")
+
+
+# Coding rule ID scheme: R<n> (coding-rules.md Rule Index) + HEX-<n> (Hexagonal rules)
+# cho Java; stack khác dùng scheme tương đương khai trong dev-kb/coding-rules.md
+# (giữ format "<ID> — <nội dung>" chung).
+CODING_RULE_PATTERN = re.compile(r"^([A-Z]+-?\d{1,3}) — .{20,}$")
+MAX_CODING_RULES = 5
+
+MIN_BUSINESS_RULES = 3
+MAX_BUSINESS_RULES = 7
+
+DOD_OPTIONAL_STATUS = {"pending", "closed"}
+
+FEAT_ID_RE = re.compile(r"^FEAT-([A-Z0-9]+)-\d+$")
+
+
+def require_dod(value, path: str) -> None:
+    """DoD per-feature phải CỤ THỂ:
+    - business: 3–7 business rule THUẦN NGHIỆP VỤ (bind FEAT §4 AC / BR-<slug>-001).
+    - hld_flow: {flow, refs}.
+    - coding_rules: TỐI ĐA 5 rule quan trọng nhất.
+    - test_gate: gate test cụ thể (100% TC yaml GREEN)."""
+    require(isinstance(value, dict), f"{path} must be an object")
+    business = value.get("business")
+    require_str_list(business, f"{path}.business")
+    require(MIN_BUSINESS_RULES <= len(business) <= MAX_BUSINESS_RULES,
+            f"{path}.business có {len(business)} rule — yêu cầu {MIN_BUSINESS_RULES}–{MAX_BUSINESS_RULES} "
+            "business rule THUẦN NGHIỆP VỤ bắt buộc của feature (bind FEAT §4 AC / BR-<slug>-001)")
+    for index, rule in enumerate(business):
+        require(len(rule.strip()) >= 25,
+                f"{path}.business[{index}] quá ngắn ({len(rule.strip())} ký tự) — rule nghiệp vụ phải "
+                "tự đủ nghĩa + cite nguồn (FEAT-<PREFIX>-NNN §4 / BR-<slug>-001)")
+
+    hld_flow = value.get("hld_flow")
+    require(isinstance(hld_flow, dict),
+            f"{path}.hld_flow must be an object {{flow, refs}} — flow ngắn trình bày tại chỗ, dài thì refs trỏ doc")
+    require_str(hld_flow.get("flow"), f"{path}.hld_flow.flow")
+    require_str_list(hld_flow.get("refs"), f"{path}.hld_flow.refs")
+
+    rules = value.get("coding_rules")
+    require_str_list(rules, f"{path}.coding_rules")
+    require(len(rules) <= MAX_CODING_RULES,
+            f"{path}.coding_rules có {len(rules)} items — tối đa {MAX_CODING_RULES} rule quan trọng nhất")
+    for index, rule in enumerate(rules):
+        require(bool(CODING_RULE_PATTERN.match(rule)),
+                f"{path}.coding_rules[{index}]={rule[:60]!r}… sai format — yêu cầu "
+                "'<ID scheme> — <nội dung rule ≥20 ký tự>'")
+    require_str(value.get("test_gate"), f"{path}.test_gate")
+
+
+def main() -> None:
+    path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("feature_list.json")
+    require(path.exists(), f"missing {path}")
+
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        fail(f"{path} is not valid JSON: {exc}")
+
+    require(isinstance(data, dict), "root must be an object")
+    require(data.get("schema_version") == "2.1",
+            f"schema_version must be '2.1' (got {data.get('schema_version')!r})")
+
+    require_str(data.get("boundary"), "boundary")
+    require(isinstance(data.get("generated_from"), dict), "generated_from must be an object")
+    require(isinstance(data.get("features"), list), "features must be a list")
+    require(len(data["features"]) > 0, "features must not be empty")
+
+    generated_from = data["generated_from"]
+    require_str_list(generated_from.get("primary_sources"), "generated_from.primary_sources")
+    require_str_list(generated_from.get("supporting_sources"), "generated_from.supporting_sources", allow_empty=True)
+    require_str(generated_from.get("generated_at"), "generated_from.generated_at")
+
+    # Derive prefix từ feature đầu tiên — mọi feature trong file phải cùng 1 prefix.
+    first_id = data["features"][0].get("id") if data["features"] else None
+    m = FEAT_ID_RE.match(first_id or "")
+    require(bool(m), f"features[0].id='{first_id}' does not match FEAT-<PREFIX>-NNN pattern")
+    prefix = m.group(1)
+    id_pattern = re.compile(rf"^FEAT-{re.escape(prefix)}-\d+$")
+
+    ids = set()
+    for feature_index, feature in enumerate(data["features"]):
+        prefix_path = f"features[{feature_index}]"
+        require(isinstance(feature, dict), f"{prefix_path} must be an object")
+
+        feature_id = feature.get("id")
+        require_str(feature_id, f"{prefix_path}.id")
+        require(bool(id_pattern.match(feature_id or "")),
+                f"{prefix_path}.id='{feature_id}' does not match FEAT-{prefix}-NNN pattern (inconsistent prefix)")
+        require(feature_id not in ids, f"duplicate feature id: {feature_id}")
+        ids.add(feature_id)
+
+        require_str(feature.get("title"), f"{prefix_path}.title")
+        require_str(feature.get("summary"), f"{prefix_path}.summary (v2.1: mô tả ngắn nghiệp vụ BẮT BUỘC)")
+        require(isinstance(feature.get("priority"), int), f"{prefix_path}.priority must be an integer")
+        require(feature["priority"] >= 1, f"{prefix_path}.priority must be >= 1")
+        require(isinstance(feature.get("passes"), bool), f"{prefix_path}.passes must be boolean")
+
+        for forbidden in FORBIDDEN_FIELDS:
+            require(forbidden not in feature,
+                    f"{prefix_path}.{forbidden} is forbidden in schema v2.x — "
+                    "DoD/flow content thuộc docs/test-cases/FEAT-<PREFIX>-*.yaml + HLD")
+
+        status = feature.get("pipeline_status")
+        require(status in ALLOWED_PIPELINE_STATUS,
+                f"{prefix_path}.pipeline_status must be one of {sorted(ALLOWED_PIPELINE_STATUS)} (got {status!r})")
+
+        if feature["passes"]:
+            require(status == "test_pass",
+                    f"{prefix_path}: passes=true requires pipeline_status='test_pass' (got {status!r})")
+        if status == "closed":
+            require_str(feature.get("closed_reason"), f"{prefix_path}.closed_reason (required khi closed)")
+
+        if "dod" in feature:
+            require_dod(feature["dod"], f"{prefix_path}.dod")
+        else:
+            require(status in DOD_OPTIONAL_STATUS,
+                    f"{prefix_path}.dod required khi pipeline_status='{status}' "
+                    f"(chỉ optional cho {sorted(DOD_OPTIONAL_STATUS)})")
+
+        source_refs = feature.get("source_refs")
+        require(isinstance(source_refs, dict), f"{prefix_path}.source_refs must be an object")
+        # boundary này KHÔNG có US layer — feat là nguồn bắt buộc thay cho us.
+        require_str_list(source_refs.get("feat"), f"{prefix_path}.source_refs.feat")
+        for optional_key in ("br", "hld", "event", "cr"):
+            if optional_key in source_refs:
+                require_str_list(source_refs[optional_key], f"{prefix_path}.source_refs.{optional_key}", allow_empty=True)
+
+        tcf = feature.get("test_cases_file")
+        if tcf is None:
+            require(status in TC_FILE_OPTIONAL_STATUS,
+                    f"{prefix_path}.test_cases_file required khi pipeline_status='{status}' "
+                    f"(chỉ optional cho {sorted(TC_FILE_OPTIONAL_STATUS)})")
+        else:
+            require_str(tcf, f"{prefix_path}.test_cases_file")
+            require(Path(tcf).is_file(), f"{prefix_path}.test_cases_file='{tcf}' not found on disk")
+
+    n_dod = sum(1 for f in data["features"] if "dod" in f)
+    print(f"validate-feature-list: ok ({len(data['features'])} features, prefix=FEAT-{prefix}-, schema v2.1, {n_dod} feature có dod cụ thể)")
+
+
+if __name__ == "__main__":
+    main()

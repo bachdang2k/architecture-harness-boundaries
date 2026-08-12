@@ -1,0 +1,80 @@
+# --- Java / Gradle / Maven ---
+HELP.md
+.gradle
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+# --- Go ---
+/bin/
+*.exe
+*.test
+*.out
+vendor/
+
+# --- Next.js / Node ---
+node_modules/
+.next/
+.turbo/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+### VS Code ###
+.vscode/
+
+/log
+application-local.yml
+.env
+.env.local
+.env*.local
+
+# Harness — session log local, gitignored (one file per developer)
+process_agent.local.md
+
+# Completed pipeline doc artifacts are local archive, not source-of-truth
+docs/review/completed/
+docs/test-reports/completed/
+docs/bugfixes/completed/
+docs/handoffs/completed/
+docs/exec-plans/completed/
+
+# Test framework — runtime coverage reports
+docs/test-reports/coverage-*.md
+docs/test-reports/coverage-*.txt
+
+.scannerwork/
+__pycache__/
+*.pyc

@@ -1,0 +1,166 @@
+# =============================================================================
+# Template — Per-feature test case file (schema v1.1)
+# =============================================================================
+# Usage:
+#   - Copy file này thành TC-FEAT-${SERVICE_CODE_UPPER}-NNN.yaml trong docs/test-cases/.
+#     Ví dụ: TC-FEAT-PIM-001.yaml, TC-FEAT-CATALOG-001.yaml.
+#   - Chỉ `test-designer-agent` được sinh/sửa file này. Runner/Review/Fix không edit YAML.
+#   - File này là SOURCE OF TRUTH cho test plan của 1 feature; không tạo bản markdown song song.
+#
+# Field reference:
+#   schema_version          : "1.1"  — bump minor khi thêm field optional; major kèm ADR breaking.
+#   kind                    : "feature" cho file này; "scope" cho cross-feature (xem _TEMPLATE-SCOPE.yaml).
+#   id                      : ID feature theo pattern FEAT-${SERVICE_CODE_UPPER}-NNN; phải match feature_list.json[*].id.
+#   title                   : Tiêu đề ngắn — copy từ feature_list.json.
+#   generated_by            : test-designer-agent | manual | converted-from-md.
+#   generated_at            : YYYY-MM-DD designer sinh file.
+#   last_reviewed_by/at     : set bởi review-agent (mode test-plan-review) khi pass.
+#   sources                 : link traceability tới design/** (xem block sources bên dưới); tất cả phải tồn tại.
+#   features                : để rỗng [] khi kind=feature; populate khi kind=scope.
+#   coverage_matrix         : mapping AC → checklist → case_ids; mỗi AC phải xuất hiện ≥ 1 lần.
+#                             `risk` (high|medium|low) bắt buộc per-AC — gate risk-tiered.
+#                             Thiếu `risk` → validator default `medium` (backward-compat YAML cũ).
+#   br_matrix               : mapping Business Rule → TC-RULE case_ids, cho layer unit-domain.
+#                             KHÔNG nhét BR vào coverage_matrix (AC); namespace riêng.
+#   contract_matrix         : mapping event/API contract → TC-CONTRACT case_ids, cho layer contract.
+#   cases                   : happy path + main scenario; xem 1 example bên dưới.
+#                             layer thêm `unit-domain`/`contract`; optional `characterization: true` (intent tag).
+#   negative_cases          : exception path; cùng schema với cases[].
+#   residual_cases          : TC không thể implement; bắt buộc có reason/risk/mitigation/track_in.
+#
+# Generic / portability:
+#   - KHÔNG hardcode business domain cụ thể trong file template. Ví dụ dùng FEAT-EXAMPLE-001.
+#   - Khi designer instantiate cho 1 boundary cụ thể, replace EXAMPLE bằng ${SERVICE_CODE_UPPER}.
+#
+# Source-of-truth resolver (BẮT BUỘC — boundary này dùng design/** làm canonical, KHÔNG
+# docs/product-specs hay docs/architecture của layout SOURCE cũ):
+#   user_story / acceptance_checklist → design/product/feats/FEAT-<ID>.md §4 Acceptance Criteria
+#   hld                               → design/design/HLD.md
+#   business_rules                    → design/product/business-rules/BR-*.md
+#
+# Quy tắc ngôn ngữ (BẮT BUỘC):
+#   - Tiếng Việt là chính cho narrative: title, preconditions, steps, expected, notes, reason.
+#   - English giữ nguyên cho: code identifier, HTTP/JSON/SQL literal, framework/tool, annotation,
+#     acronym, path/URL, tech vocab idiomatic (HTTP status, mock, idempotent, retry, baseline...).
+#   - Action verb dùng tiếng Việt (Gọi, Kiểm tra, Nạp seed, Verify...).
+#
+# Secret-safe prose (BẮT BUỘC nếu CI có gitleaks hoặc tương đương):
+#   - KHÔNG viết liền: `key=row.partition_key='42'` ❌, `apiKey=abc123def456` ❌.
+#     Token dính ngay sau `<keyword>=` (key/api/token/secret/password/auth/access/client) làm scan FAIL
+#     dù không có credential thật.
+#   - Tách bằng space + Việt hoá: `key = "42"` ✅ / `partition key ← row.partition_key` ✅.
+# =============================================================================
+
+schema_version: "1.1"
+
+# "feature" — atomic tests cho 1 feature (unit, slice). Không trộn với scope file.
+kind: feature
+
+# Pattern thực tế: FEAT-${SERVICE_CODE_UPPER}-NNN (vd FEAT-PIM-001, FEAT-CATALOG-001).
+id: FEAT-EXAMPLE-001
+
+title: "<ngắn gọn — copy từ feature_list.json>"
+
+generated_by: test-designer-agent          # | manual | converted-from-md
+generated_at: "YYYY-MM-DD"
+last_reviewed_by: null                     # review-agent set khi pass
+last_reviewed_at: null
+
+sources:
+  feat: design/product/feats/FEAT-EXAMPLE-001.md
+  hld: design/design/HLD.md
+  change_request: null                     # nếu CR-aware: docs/change-requests/CR-EXAMPLE-NNN-<slug>.md
+
+# kind=feature: để rỗng. kind=scope: list FEAT IDs (xem _TEMPLATE-SCOPE.yaml).
+features: []
+
+# Bridge AC → checklist → TC. Validator yêu cầu mỗi AC xuất hiện ≥ 1 lần.
+# `risk`: high BẮT BUỘC cover; medium/low được defer có justification (residual_reason).
+coverage_matrix:
+  - ac: AC-1
+    checklist_item: "1"
+    risk: high                             # high | medium | low — thiếu → validator default medium
+    case_ids: [TC-FEAT-EXAMPLE-001-001]
+    status: covered                        # covered | residual
+  - ac: AC-2
+    checklist_item: "3"
+    risk: medium
+    case_ids: [TC-FEAT-EXAMPLE-001-005]
+    status: residual
+    residual_reason: "Cần real broker/downstream service running để verify partition/routing key + consumer side"
+
+# Traceability namespace RIÊNG cho layer unit-domain — bind Business Rule, KHÔNG bind AC.
+# Bỏ section (hoặc để []) khi feature không có unit-domain test. BR phải tồn tại trong design/product/business-rules/.
+br_matrix:
+  - br: BR-EXAMPLE-006                      # ID canonical trong BR catalogue
+    case_ids: [TC-RULE-EXAMPLE-001]         # TC-RULE-${SERVICE_CODE_UPPER}-NNN
+    status: covered                         # covered | residual
+
+# Traceability namespace RIÊNG cho layer contract — bind event/API contract theo design/contracts/**.
+# Bỏ section (hoặc để []) khi feature không có contract test.
+contract_matrix:
+  - contract: "example.events#example.revoked.severity"   # event#field / API endpoint+schema ref
+    case_ids: [TC-CONTRACT-EXAMPLE-001]     # TC-CONTRACT-${SERVICE_CODE_UPPER}-NNN
+    status: covered
+
+# Happy path / main scenarios.
+cases:
+  - id: TC-FEAT-EXAMPLE-001-001
+    title: "<short scenario name — vd: Tạo entity DRAFT + auto-activate ACTIVE>"
+    maps_to:
+      ac: AC-1
+      checklist_item: "1"
+    layer: unit-service                    # unit-domain | unit-service | unit-consumer | unit-mapper | slice-controller | integration | api-integration | e2e-api | repo | contract
+    priority: high                         # high | medium | low
+    characterization: false                # intent tag: true = đặc tả hành vi existing code (không phải layer). Optional, default false.
+    behavior: unchanged                    # unchanged | new | deprecated
+    behavior_meta:                          # set khi behavior != unchanged; bỏ block hoặc để null cho unchanged
+      cr_id: null                          # vd CR-EXAMPLE-007
+      since: null                          # YYYY-MM-DD khi đổi sang "new"
+      remove_after: null                   # YYYY-MM-DD dự kiến xoá nếu "deprecated"
+    acceptance_step_refs:
+      - FEAT-EXAMPLE-001.step1
+      - FEAT-EXAMPLE-001.step2
+    test_method: "ExampleServiceTest.createsAndAutoActivatesEntity"   # Class.method (hoặc tương đương theo stack); TBD nếu chưa biết
+    preconditions: |
+      - DB: không có entity nào cho parent_id=<value>
+      - Snapshot: dependency snapshot complete (required fields không null)
+      - Cache: empty (miss path exercised by stub)
+    steps: |
+      1. Gọi ExampleService.handleParentApproved(command(<value>))
+      2. Verify kết quả trả về
+      3. Verify entity trong repository
+      4. Verify outbox events
+    expected: |
+      - result.created() = true
+      - result.status() = ACTIVE
+      - outbox: 2 events (example.created index 0 + example.activated index 1) cùng topic/routing-key "<topic>"
+      - snapshot fields đúng business rule
+    evidence: "build output line `ExampleServiceTest: <n> passed`"
+    notes: null
+
+# Exception path. Cùng schema với cases[]; tách section để dễ đọc.
+negative_cases:
+  - id: TC-FEAT-EXAMPLE-001-101
+    title: "Reject khi snapshot incomplete"
+    maps_to:
+      ac: AC-4
+      checklist_item: "5"
+    layer: unit-service
+    priority: high
+    behavior: unchanged
+    acceptance_step_refs: [FEAT-EXAMPLE-001.step4]
+    test_method: "ExampleServiceTest.rejectsWhenSnapshotIncomplete"
+    preconditions: "Snapshot thiếu required field (vd displayName)"
+    steps: "Gọi handleParentApproved → expect exception"
+    expected: "Throw IncompleteSnapshotException, no entity created, no outbox event"
+    evidence: null
+
+# Residual: TC không thể implement trong scope hiện tại. BẮT BUỘC có reason/risk/mitigation/track_in.
+residual_cases:
+  - id: TC-FEAT-EXAMPLE-001-005
+    title: "Verify downstream service nhận event và update read-model"
+    reason: "Cần real broker + downstream service running; ngoài scope boundary hiện tại"
+    risk: "AC-2 step 3 không cover được trong scope boundary alone — eventual consistency assumption"
+    mitigation: "Manual test theo checklist khi deploy staging; smoke check qua tests/http/"
+    track_in: "QA backlog item QA-EXAMPLE-YYYY-MM"

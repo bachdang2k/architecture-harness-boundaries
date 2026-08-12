@@ -1,0 +1,96 @@
+<!-- Đây là ví dụ minh họa format — TARGET thật khi port sẽ có design/** riêng, KHÔNG dùng file này làm nguồn thật. -->
+
+# HLD — `{{BOUNDARY_NAME}}`
+
+## 1. Architectural style
+
+{{Hexagonal / Clean Architecture / App Router feature-based — theo stack đã chọn, xem
+docs/agent/{{STACK}}-kb/dev-kb/architecture-patterns.md.}}
+
+## 2. Layering
+
+{{Mô tả layer chính theo stack — package/folder mapping.}}
+
+## 3. Bounded context map
+
+{{Sơ đồ/bảng các bounded context trong boundary này, quan hệ với nhau.}}
+
+## 4. Data flow (per capability)
+
+{{Mô tả luồng dữ liệu chính cho mỗi capability ở CHARTER §3.}}
+
+## 5. Transactional boundaries + concurrency
+
+### 5.1 Transactional boundaries
+
+{{Transaction mở/đóng ở đâu.}}
+
+### 5.2 Concurrency control
+
+{{Optimistic/pessimistic lock, CAS, v.v. nếu cần.}}
+
+### 5.3 Idempotency strategy
+
+{{Dedupe key, mechanism cụ thể.}}
+
+## 6. Event contracts (high-level)
+
+### 6.1 Produced
+
+{{Bảng event boundary này emit.}}
+
+### 6.2 Consumed
+
+{{Bảng event boundary này consume.}}
+
+## 7. External integrations
+
+{{Hệ thống ngoài mà boundary này gọi tới.}}
+
+## 8. Persistence
+
+{{Entity chính + quan hệ.}}
+
+## 9. Observability
+
+{{Log/metric/trace convention.}}
+
+## 10. Security (boundary-specific)
+
+{{Auth/authorization đặc thù boundary này.}}
+
+## 11. Non-functional requirements (NFR)
+
+### 11.1 Performance / throughput SLO
+
+{{Số liệu mục tiêu.}}
+
+### 11.2 Availability + reliability
+
+{{...}}
+
+## 12. Failure modes
+
+{{Các failure mode chính + cách xử lý.}}
+
+## 13. ADRs index
+
+| ADR | Tóm tắt |
+|---|---|
+| `ADR-{{FEAT_PREFIX}}-001` | {{tóm tắt quyết định}} |
+
+## 14. Assumptions & Open Questions
+
+### 14.1 Assumptions
+
+- {{giả định}}
+
+### 14.2 Open Questions
+
+- {{câu hỏi chưa chốt}}
+
+## 15. Change log
+
+| Date | Change | By |
+|---|---|---|
+| {{YYYY-MM-DD}} | Initial | {{author}} |

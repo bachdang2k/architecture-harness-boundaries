@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.0",
+  "workflow_id": "design-to-code-{{BOUNDARY_NAME}}",
+  "description": "Gate-based workflow from design/product/feats FEAT §4 AC to feature_list.json, code generation, functional verification, fix loop, and closeout. Boundary này KHÔNG có PRD/US/LLD layer riêng.",
+  "entrypoint": {
+    "type": "boundary",
+    "default": "{{BOUNDARY_NAME}}"
+  },
+  "stack": "{{STACK}}",
+  "canonical_paths": {
+    "product_root": "design/product",
+    "architecture_root": "design/design",
+    "contracts_root": "design/contracts",
+    "boundary_charter": "design/CHARTER.md",
+    "boundary_manifest": "design/MANIFEST.md",
+    "design_tracking": "design/tracking",
+    "feature_list": "feature_list.json",
+    "exec_active": "docs/exec-plans/active",
+    "handoffs": "docs/handoffs",
+    "process": "process_agent.md",
+    "stack_kb": "docs/agent/{{STACK}}-kb"
+  },
+  "source_priority": {
+    "first_time_codegen": ["FEAT", "BusinessRule", "HLD", "DomainModel", "DataContract"],
+    "fixbug": ["HandoffBugNote", "ExecutionPlanFailure", "FEAT", "BusinessRule"],
+    "change_request_or_improvement": ["ArchitectureAuthorityEscalation", "FEAT", "HLD"]
+  },
+  "gates": [
+    {
+      "id": "intake",
+      "name": "Workflow Intake",
+      "skill": "/workflow-intake"
+    },
+    {
+      "id": "generate_feature_list",
+      "name": "Generate Feature List",
+      "skill": "/feature-list-generator"
+    },
+    {
+      "id": "validate_feature_list",
+      "name": "Validate Feature List",
+      "skill": "/feature-list-validator"
+    },
+    {
+      "id": "codegen",
+      "name": "Codegen",
+      "skill": "/codegen-executor"
+    },
+    {
+      "id": "closeout",
+      "name": "Feature Closeout",
+      "skill": "/feature-closeout"
+    }
+  ],
+  "phases": [
+    {
+      "id": "test_design",
+      "name": "Test Plan Design",
+      "entry_status": "pending",
+      "exit_status_pass": "test_plan_pending",
+      "agent": "agent-testdesigner-{{BOUNDARY_NAME}}",
+      "skill": "/test-designer-agent"
+    },
+    {
+      "id": "test_plan_review",
+      "name": "Test Plan Review",
+      "entry_status": "test_plan_pending",
+      "exit_status_pass": "test_plan_pass",
+      "exit_status_fail": "test_plan_fail",
+      "agent": "agent-review-{{BOUNDARY_NAME}}",
+      "skill": "/review-agent --mode test-plan-review"
+    },
+    {
+      "id": "test_author",
+      "name": "Test Author",
+      "entry_status": "test_plan_pass",
+      "exit_status_pass": "test_authored",
+      "agent": "agent-testauthor-{{BOUNDARY_NAME}}",
+      "skill": "/test-author-agent"
+    },
+    {
+      "id": "test_code_review",
+      "name": "Test Code Review",
+      "entry_status": "test_authored",
+      "exit_status_pass": "test_code_pass",
+      "exit_status_fail": "test_code_fail",
+      "agent": "agent-review-{{BOUNDARY_NAME}}",
+      "skill": "/review-agent --mode test-code-review"
+    },
+    {
+      "id": "dev",
+      "name": "Development",
+      "entry_status": ["pending", "test_code_pass"],
+      "exit_status": "dev_done",
+      "agent": "agent-dev-{{BOUNDARY_NAME}}",
+      "skill": "/dev-agent"
+    },
+    {
+      "id": "review",
+      "name": "Code Review",
+      "entry_status": "dev_done",
+      "exit_status_pass": "review_pass",
+      "exit_status_fail": "review_fail",
+      "agent": "agent-review-{{BOUNDARY_NAME}}",
+      "skill": "/review-agent"
+    },
+    {
+      "id": "fix",
+      "name": "Fix",
+      "entry_status": ["review_fail", "test_fail"],
+      "exit_status": "dev_done",
+      "agent": "agent-fix-{{BOUNDARY_NAME}}",
+      "skill": "/fix-agent"
+    },
+    {
+      "id": "test",
+      "name": "Test",
+      "entry_status": "review_pass",
+      "exit_status_pass": "test_pass",
+      "exit_status_fail": "test_fail",
+      "agent": "agent-test-{{BOUNDARY_NAME}}",
+      "skill": "/test-runner-agent"
+    }
+  ]
+}

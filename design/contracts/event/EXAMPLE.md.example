@@ -1,0 +1,62 @@
+<!-- Đây là ví dụ minh họa format — TARGET thật khi port sẽ có design/** riêng, KHÔNG dùng file này làm nguồn thật. -->
+
+# Event Contract — `event/{{event-name}}`
+
+## 1. Purpose
+
+{{Event này báo hiệu điều gì đã xảy ra.}}
+
+## 2. Delivery characteristics
+
+{{At-least-once / exactly-once, broker cụ thể (RabbitMQ/Kafka/SQS...).}}
+
+## 3. Envelope schema
+
+| Field | Type | Bắt buộc | Mô tả |
+|---|---|---|---|
+| `event_id` | string (UUID) | Có | Định danh duy nhất của event |
+| `event_type` | string | Có | Tên event |
+| `event_version` | int | Có | Version schema |
+| `occurred_at` | string (ISO-8601) | Có | Thời điểm xảy ra |
+| `producer` | string | Có | Boundary phát event |
+| `correlation_id` | string | Có | Trace xuyên suốt |
+| `causation_id` | string | Không | Event nào gây ra event này |
+
+## 4. Payload schema
+
+| Field | Type | Bắt buộc | Mô tả |
+|---|---|---|---|
+| `{{field}}` | {{type}} | {{Có/Không}} | {{mô tả}} |
+
+## 5. Producer contract
+
+Boundary: `{{producer-boundary}}`. Routing key/topic: `{{routing-key}}`.
+
+## 6. Subscriber contract
+
+Boundary: `{{consumer-boundary}}`. Dedupe key: `{{field}}` (unique constraint).
+
+## 7. Backward compatibility + Versioning
+
+- Additive (MINOR — no version bump): thêm field optional.
+- Breaking (MAJOR — bump `event_version`): đổi/xóa field required.
+
+## 8. Security
+
+{{PII field nào cần mask/không log.}}
+
+## 9. Examples
+
+```json
+{
+  "event_id": "...",
+  "event_type": "{{event-name}}",
+  "payload": { }
+}
+```
+
+## 10. Change log
+
+| Date | Change | By |
+|---|---|---|
+| {{YYYY-MM-DD}} | Initial | {{author}} |

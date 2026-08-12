@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+set -eu
+
+scripts/verify-workflow-readiness
+scripts/generate-feature-list
+scripts/validate-feature-list feature_list.json
+
+printf '%s\n' "workflow-run: ok"

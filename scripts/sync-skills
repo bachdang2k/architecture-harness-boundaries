@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""sync-skills — đồng bộ ecosystem .claude/ (canonical) → .agents/ (mirror).
+
+.claude/ là source-of-truth cho skills + agent definitions; .agents/ là mirror
+generated cho Codex/Gemini.
+
+Sync rules:
+- Skills: .claude/skills/<name>/** → .agents/skills/<name>/** với path rewrite
+  (".claude/skills/" → ".agents/skills/", ".claude/agents/" → ".agents/agents/").
+  PRESERVE .agents/skills/<name>/agents/** (codex extras, vd openai.yaml) — không
+  generate, không xoá. File orphan khác trong mirror bị xoá.
+- Agent definitions: chỉ sync BODY (sau frontmatter) của .claude/agents/agent-*.md
+  → .agents/agents/agent-*.md. Frontmatter mirror giữ nguyên (tools/model là
+  ecosystem-specific: Read/Bash vs read_file/shell, sonnet vs gpt-5.5).
+  PRESERVE file không match agent-*.md (vd AGENT_*_TEMPLATE.md).
+
+Usage:
+  scripts/sync-skills          # generate mirror
+  scripts/sync-skills --check  # verify mirror khớp expected, exit 1 nếu drift
+"""
+
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CANON_SKILLS = os.path.join(ROOT, ".claude", "skills")
+MIRROR_SKILLS = os.path.join(ROOT, ".agents", "skills")
+CANON_AGENTS = os.path.join(ROOT, ".claude", "agents")
+MIRROR_AGENTS = os.path.join(ROOT, ".agents", "agents")
+
+REWRITES = [
+    (".claude/skills/", ".agents/skills/"),
+    (".claude/agents/", ".agents/agents/"),
+]
+
+PRESERVED_SKILL_SUBDIR = "agents"  # codex extras trong mirror skill dir
+
+
+def rewrite(text):
+    for src, dst in REWRITES:
+        text = text.replace(src, dst)
+    return text
+
+
+def read_bytes(path):
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def expected_skill_files():
+    """Map relpath (dưới skills/) → (bytes expected, executable bool)."""
+    expected = {}
+    for name in sorted(os.listdir(CANON_SKILLS)):
+        src_dir = os.path.join(CANON_SKILLS, name)
+        if not os.path.isdir(src_dir):
+            continue
+        for dirpath, _dirnames, filenames in os.walk(src_dir):
+            for fn in filenames:
+                src = os.path.join(dirpath, fn)
+                rel = os.path.relpath(src, CANON_SKILLS)
+                raw = read_bytes(src)
+                try:
+                    raw = rewrite(raw.decode("utf-8")).encode("utf-8")
+                except UnicodeDecodeError:
+                    pass  # binary: copy nguyên
+                expected[rel] = (raw, os.access(src, os.X_OK))
+    return expected
+
+
+def actual_skill_files():
+    actual = {}
+    preserved = set()
+    if not os.path.isdir(MIRROR_SKILLS):
+        return actual, preserved
+    for name in sorted(os.listdir(MIRROR_SKILLS)):
+        dir_ = os.path.join(MIRROR_SKILLS, name)
+        if not os.path.isdir(dir_):
+            continue
+        for dirpath, _dirnames, filenames in os.walk(dir_):
+            for fn in filenames:
+                path = os.path.join(dirpath, fn)
+                rel = os.path.relpath(path, MIRROR_SKILLS)
+                parts = rel.split(os.sep)
+                if len(parts) >= 2 and parts[1] == PRESERVED_SKILL_SUBDIR:
+                    preserved.add(rel)
+                    continue
+                actual[rel] = (read_bytes(path), os.access(path, os.X_OK))
+    return actual, preserved
+
+
+def split_frontmatter(text):
+    """Trả (frontmatter_block_kèm_dấu---, body). Không có frontmatter → ("", text)."""
+    if text.startswith("---\n"):
+        end = text.find("\n---\n", 4)
+        if end != -1:
+            return text[: end + 5], text[end + 5 :]
+    return "", text
+
+
+def expected_agent_files():
+    """Map filename → expected text (frontmatter mirror hiện tại + body canonical rewritten)."""
+    expected = {}
+    for fn in sorted(os.listdir(CANON_AGENTS)):
+        if not (fn.startswith("agent-") and fn.endswith(".md")):
+            continue
+        canon_text = read_bytes(os.path.join(CANON_AGENTS, fn)).decode("utf-8")
+        canon_fm, canon_body = split_frontmatter(canon_text)
+        mirror_path = os.path.join(MIRROR_AGENTS, fn)
+        if os.path.isfile(mirror_path):
+            mirror_fm, _ = split_frontmatter(read_bytes(mirror_path).decode("utf-8"))
+            fm = mirror_fm if mirror_fm else canon_fm
+        else:
+            fm = canon_fm  # agent mới: copy frontmatter, cần adapt tools/model thủ công
+            print(f"sync-skills: WARN agent mới {fn} — frontmatter copy từ .claude/, "
+                  f"cần adapt tools/model cho codex thủ công", file=sys.stderr)
+        expected[fn] = fm + rewrite(canon_body)
+    return expected
+
+
+def generate():
+    changed = []
+    # Skills
+    expected = expected_skill_files()
+    actual, _preserved = actual_skill_files()
+    for rel, (data, execbit) in expected.items():
+        path = os.path.join(MIRROR_SKILLS, rel)
+        cur = actual.get(rel)
+        if cur is None or cur[0] != data or cur[1] != execbit:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(data)
+            os.chmod(path, 0o755 if execbit else 0o644)
+            changed.append(f"write skills/{rel}")
+    for rel in actual:
+        if rel not in expected:
+            os.remove(os.path.join(MIRROR_SKILLS, rel))
+            changed.append(f"delete skills/{rel} (orphan)")
+    # Dọn dir rỗng (trừ preserved)
+    for dirpath, dirnames, filenames in os.walk(MIRROR_SKILLS, topdown=False):
+        if not dirnames and not filenames and dirpath != MIRROR_SKILLS:
+            os.rmdir(dirpath)
+    # Agents
+    for fn, text in expected_agent_files().items():
+        path = os.path.join(MIRROR_AGENTS, fn)
+        cur = read_bytes(path).decode("utf-8") if os.path.isfile(path) else None
+        if cur != text:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            changed.append(f"write agents/{fn}")
+    for fn in sorted(os.listdir(MIRROR_AGENTS)):
+        if fn.startswith("agent-") and fn.endswith(".md") and \
+                not os.path.isfile(os.path.join(CANON_AGENTS, fn)):
+            os.remove(os.path.join(MIRROR_AGENTS, fn))
+            changed.append(f"delete agents/{fn} (orphan)")
+    for line in changed:
+        print(f"sync-skills: {line}")
+    print(f"sync-skills: ok ({len(changed)} change(s))")
+
+
+def check():
+    drift = []
+    expected = expected_skill_files()
+    actual, _preserved = actual_skill_files()
+    for rel, (data, execbit) in expected.items():
+        cur = actual.get(rel)
+        if cur is None:
+            drift.append(f"missing skills/{rel}")
+        elif cur[0] != data:
+            drift.append(f"content drift skills/{rel}")
+        elif cur[1] != execbit:
+            drift.append(f"exec-bit drift skills/{rel}")
+    for rel in actual:
+        if rel not in expected:
+            drift.append(f"orphan skills/{rel}")
+    for fn, text in expected_agent_files().items():
+        path = os.path.join(MIRROR_AGENTS, fn)
+        if not os.path.isfile(path):
+            drift.append(f"missing agents/{fn}")
+        elif read_bytes(path).decode("utf-8") != text:
+            drift.append(f"body drift agents/{fn}")
+    for fn in sorted(os.listdir(MIRROR_AGENTS)):
+        if fn.startswith("agent-") and fn.endswith(".md") and \
+                not os.path.isfile(os.path.join(CANON_AGENTS, fn)):
+            drift.append(f"orphan agents/{fn}")
+    if drift:
+        for d in drift:
+            print(f"sync-skills: DRIFT {d}", file=sys.stderr)
+        print(f"sync-skills: FAIL — {len(drift)} drift(s). "
+              f"Sửa tại .claude/ (canonical) rồi chạy scripts/sync-skills",
+              file=sys.stderr)
+        sys.exit(1)
+    print("sync-skills: check ok — .agents/ mirror khớp .claude/ canonical")
+
+
+def main():
+    if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1] != "--check"):
+        print(__doc__, file=sys.stderr)
+        sys.exit(2)
+    for d in (CANON_SKILLS, CANON_AGENTS, MIRROR_AGENTS):
+        if not os.path.isdir(d):
+            print(f"sync-skills: missing directory {os.path.relpath(d, ROOT)}",
+                  file=sys.stderr)
+            sys.exit(1)
+    if len(sys.argv) == 2:
+        check()
+    else:
+        generate()
+
+
+if __name__ == "__main__":
+    main()

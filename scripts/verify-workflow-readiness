@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""verify-workflow-readiness — xác nhận repo có đủ artifact cho design-to-code workflow.
+
+Khác SOURCE (tuf-rating-service): không nhận PRD-ID argument (boundary này không có
+PRD/US layer) — verify trực tiếp design/**, workflow.json, và có >=1 FEAT file.
+
+{{FEAT_PREFIX}} placeholder: khi port, thay bằng prefix thật (vd PUSH, GEN, REPORT) —
+KHÔNG hardcode; derive từ design/product/feats/*.md frontmatter hoặc filename thật của
+TARGET (xem PORT-GUIDE.md Bước 4b — không đoán prefix từ tên boundary).
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(".")
+FEATS_ROOT = ROOT / "design" / "product" / "feats"
+HLD_PATH = ROOT / "design" / "design" / "HLD.md"
+CHARTER_PATH = ROOT / "design" / "CHARTER.md"
+MANIFEST_PATH = ROOT / "design" / "MANIFEST.md"
+WORKFLOW = ROOT / "workflow.json"
+
+# Generic FEAT filename pattern — không hardcode prefix cụ thể của bất kỳ boundary nào.
+FEAT_FILE_RE = re.compile(r"^FEAT-[A-Z0-9]+-\d+.*\.md$")
+
+
+def fail(message: str) -> None:
+    print(f"verify-workflow-readiness: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        fail(message)
+
+
+def main() -> None:
+    require(WORKFLOW.exists(), "missing workflow.json")
+    try:
+        workflow = json.loads(WORKFLOW.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        fail(f"workflow.json is not valid JSON: {exc}")
+
+    require(workflow.get("workflow_id"), "workflow.json missing workflow_id")
+    require(isinstance(workflow.get("gates"), list) and workflow["gates"], "workflow.json gates must be a non-empty list")
+    gate_ids = {gate.get("id") for gate in workflow["gates"] if isinstance(gate, dict)}
+    for required_gate in ("intake", "generate_feature_list", "validate_feature_list", "codegen", "closeout"):
+        require(required_gate in gate_ids, f"workflow.json missing gate: {required_gate}")
+
+    require(CHARTER_PATH.exists(), f"missing {CHARTER_PATH}")
+    require(MANIFEST_PATH.exists(), f"missing {MANIFEST_PATH}")
+    require(HLD_PATH.exists(), f"missing {HLD_PATH}")
+    require(FEATS_ROOT.is_dir(), f"missing {FEATS_ROOT}")
+    matched = [p for p in FEATS_ROOT.glob("FEAT-*.md") if FEAT_FILE_RE.match(p.name)]
+    require(matched, f"no FEAT-<PREFIX>-NNN*.md files found under {FEATS_ROOT}")
+
+    print("verify-workflow-readiness: ok ({{BOUNDARY_NAME}})")
+
+
+if __name__ == "__main__":
+    main()

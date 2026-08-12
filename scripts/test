@@ -1,0 +1,20 @@
+#!/usr/bin/env sh
+set -eu
+
+if [ -x ./gradlew ]; then
+  ./gradlew test
+elif [ -f pom.xml ]; then
+  mvn test
+elif [ -f go.mod ]; then
+  go test ./...
+elif [ -f package.json ]; then
+  if command -v pnpm >/dev/null 2>&1 && [ -f pnpm-lock.yaml ]; then
+    pnpm test
+  elif command -v yarn >/dev/null 2>&1 && [ -f yarn.lock ]; then
+    yarn test
+  else
+    npm test
+  fi
+else
+  printf '%s\n' "scripts/test: no build system detected; skipping"
+fi

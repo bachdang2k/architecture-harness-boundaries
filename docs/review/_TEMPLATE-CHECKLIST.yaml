@@ -1,0 +1,39 @@
+# Checklist v2 — LOOP ARTIFACT
+#
+# Bản chất: công cụ review NGẮN HẠN cho 1 CR / 1 part / 1 review round tại 1 thời điểm.
+# - KHÔNG phải nguồn DoD — DoD canonical của feature = docs/test-cases/FEAT-{{FEAT_PREFIX}}-*.yaml.
+# - KHÔNG lặp nội dung AC/TC — gate chỉ POINTER (TC-ID / BR-ID / doc §section).
+# - Sinh bởi reviewer khi cần gate đặc thù round đó (nếu boundary chưa có
+#   /change-request-implementer — xem .claude/skills/change-request-creator/SKILL.md).
+# - Reviewer ghi verdict per gate; mọi gate ≠ pending → status: terminal.
+# - Terminal + downstream đã consume → move sang docs/review/completed/ (local ignored archive).
+# - Naming: docs/review/checklist-<cr-slug|feat-id>[-r<N>].yaml.
+# - Giới hạn 10–15 gates. Cần nhiều hơn = checklist đang lặp TC content → đưa case vào TC yaml.
+
+schema_version: "1.0"
+checklist_id: checklist-<cr-slug|feat-id>      # = filename không extension
+target:
+  cr: <CR-NNN | null>
+  features: ["FEAT-{{FEAT_PREFIX}}-NNN"]
+created: YYYY-MM-DD
+created_by: <skill/agent tạo file>
+status: active                                  # active | terminal
+scope_refs:                                     # docs/section mà gates dựa vào
+  - <docs/change-requests/cr-....md>
+  - <docs/test-cases/FEAT-{{FEAT_PREFIX}}-....yaml>
+
+gates:
+  - id: G1
+    desc: <điều kiện pass — 1 câu, verifiable>
+    refs: ["TC-FEAT-{{FEAT_PREFIX}}-XXX-NNN", "BR-<slug>-001"]  # pointer, KHÔNG copy nội dung
+    verdict: pending                            # pending | pass | fail | n_a
+    evidence: null                              # file:line / report path / command output ref
+  - id: G2
+    desc: <...>
+    refs: []
+    verdict: pending
+    evidence: null
+
+verdict: pending                                # tổng hợp: pending | pass | fail
+verdict_by: null                                # agent/người chốt verdict
+verdict_at: null                                # YYYY-MM-DD

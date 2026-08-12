@@ -1,0 +1,63 @@
+{
+  "permissions": {
+    "allow": [
+      "Read",
+      "Write",
+      "Edit",
+      "Grep",
+      "Glob",
+      "Bash(git status:*)",
+      "Bash(git log:*)",
+      "Bash(git diff:*)",
+      "Bash(git show:*)",
+      "Bash(git blame:*)",
+      "Bash(grep:*)",
+      "Bash(find:*)",
+      "Bash(wc:*)",
+      "Bash(cat:*)",
+      "Bash(ls:*)",
+      "Bash(cd:*)",
+      "Bash(pwd:*)",
+      "Bash(python3:*)",
+      "Bash(./gradlew:*)",
+      "Bash(go build:*)",
+      "Bash(go test:*)",
+      "Bash(go vet:*)",
+      "Bash(pnpm:*)",
+      "Bash(scripts/agent-check:*)",
+      "Bash(scripts/test:*)",
+      "Bash(scripts/lint:*)",
+      "Bash(scripts/format:*)",
+      "Bash(scripts/sync-skills:*)",
+      "Bash(scripts/check-doc-lifecycle:*)",
+      "Bash(scripts/validate-feature-list:*)",
+      "Bash(scripts/generate-feature-list:*)",
+      "Bash(scripts/verify-workflow-readiness:*)",
+      "Bash(scripts/workflow-run:*)",
+      "Bash(scripts/render-test-plan.sh:*)",
+      "Bash(scripts/java/lint-naming.py:*)",
+      "Bash(scripts/java/check-test-coverage.sh:*)",
+      "Bash(scripts/golang/lint-naming.py:*)",
+      "Bash(scripts/nextjs/lint-naming.py:*)",
+      "Bash(docker compose:*)",
+      "Bash(docker ps:*)",
+      "Bash(docker logs:*)",
+      "Bash(docker exec:*)",
+      "Bash(docker inspect:*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ${CLAUDE_PROJECT_DIR}/scripts/hooks/check_agent_dispatch.py",
+            "async": false
+          }
+        ]
+      }
+    ]
+  }
+}

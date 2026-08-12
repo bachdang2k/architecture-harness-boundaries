@@ -1,0 +1,44 @@
+<!-- Đây là ví dụ minh họa format — TARGET thật khi port sẽ có design/** riêng, KHÔNG dùng file này làm nguồn thật. -->
+
+# API Contract — `{{METHOD}} {{/path}}`
+
+## 1. Purpose
+
+{{Endpoint này làm gì.}}
+
+## 2. Request
+
+| Field | Type | Bắt buộc | Mô tả |
+|---|---|---|---|
+| `{{field}}` | {{type}} | {{Có/Không}} | {{mô tả}} |
+
+## 3. Response (2xx)
+
+| Field | Type | Mô tả |
+|---|---|---|
+| `{{field}}` | {{type}} | {{mô tả}} |
+
+## 4. Error responses
+
+| Status | Code | Khi nào |
+|---|---|---|
+| 400 | `validation_failed` | {{điều kiện}} |
+| 404 | `not_found` | {{điều kiện}} |
+
+## 5. Authorization
+
+{{Role/scope cần thiết.}}
+
+## 6. Examples
+
+```http
+{{METHOD}} {{/path}}
+
+{ }
+```
+
+## 7. Change log
+
+| Date | Change | By |
+|---|---|---|
+| {{YYYY-MM-DD}} | Initial | {{author}} |

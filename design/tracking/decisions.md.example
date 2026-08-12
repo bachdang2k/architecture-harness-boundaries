@@ -1,0 +1,10 @@
+<!-- Đây là ví dụ minh họa format — TARGET thật khi port sẽ có design/tracking/ riêng, KHÔNG dùng file này làm nguồn thật. -->
+
+# Decision Tracking — `{{BOUNDARY_NAME}}`
+
+Append-only log các quyết định architecture/scope đã chốt ngoài ADR chính thức (quick decisions, không
+cần full ADR document).
+
+| Date | Decision | Rationale | By |
+|---|---|---|---|
+| {{YYYY-MM-DD}} | {{quyết định ngắn gọn}} | {{lý do}} | {{Architecture Authority / Business Authority}} |

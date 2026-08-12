@@ -1,0 +1,128 @@
+# =============================================================================
+# Template — Per-scope test case file (schema v1.0)
+# =============================================================================
+# Usage:
+#   - Copy file này thành SCOPE-${SERVICE_CODE_UPPER}-<NAME>.yaml trong docs/test-cases/.
+#     Ví dụ: SCOPE-CATALOG-INVENTORY.yaml, SCOPE-PIM-LIFECYCLE.yaml.
+#   - Scope file dùng cho cross-feature integration / E2E. Layer ưu tiên: e2e-api, integration, repo, contract.
+#   - Không overlap test_method với TC-FEAT file: TC-FEAT giữ unit/slice; SCOPE giữ E2E/integration.
+#   - Chỉ `test-designer-agent` được sinh/sửa file này.
+#
+# Field reference:
+#   kind         : "scope" — phân biệt với TC-FEAT (kind=feature).
+#   id           : pattern ${SERVICE_CODE_UPPER}-<SUBDOMAIN> (vd PIM-LIFECYCLE, CATALOG-INVENTORY).
+#   features     : BẮT BUỘC non-empty — list FEAT IDs thuộc scope; validator reject nếu rỗng.
+#   coverage_matrix : map sang AC của các feature trong scope (ac có thể prefix theo feature: FEAT-EXAMPLE-001.AC-1).
+#
+# Generic / portability:
+#   - KHÔNG hardcode business domain cụ thể ở comment/example. Dùng placeholder EXAMPLE / SUBDOMAIN.
+#
+# Source-of-truth resolver (BẮT BUỘC — boundary này dùng design/** làm canonical, KHÔNG
+# docs/product-specs hay docs/architecture của layout SOURCE cũ):
+#   user_story / acceptance_checklist → design/product/feats/FEAT-<ID>.md §4 Acceptance Criteria
+#   hld                               → design/design/HLD.md
+#
+# Quy tắc ngôn ngữ (BẮT BUỘC):
+#   - Tiếng Việt là chính cho narrative: title, preconditions, steps, expected, notes, reason.
+#   - English giữ nguyên cho: code identifier, HTTP/JSON/SQL literal, framework/tool, annotation,
+#     acronym, path/URL, tech vocab idiomatic (HTTP status, mock, idempotent, retry, baseline...).
+#   - Action verb dùng tiếng Việt (Gọi, Kiểm tra, Nạp seed, Verify...).
+# =============================================================================
+
+schema_version: "1.0"
+
+# "scope" — cross-feature integration/E2E. Khác với TC-FEAT (kind=feature).
+kind: scope
+
+# Pattern thực tế: ${SERVICE_CODE_UPPER}-<SUBDOMAIN> (vd PIM-LIFECYCLE).
+id: EXAMPLE-LIFECYCLE
+
+title: "<ngắn gọn — vd: Lifecycle end-to-end (create → activate → suspend → revoke)>"
+
+generated_by: test-designer-agent
+generated_at: "YYYY-MM-DD"
+last_reviewed_by: null
+last_reviewed_at: null
+
+sources:
+  feat: design/product/feats/FEAT-EXAMPLE-001.md
+  hld: design/design/HLD.md
+  change_request: null
+
+# kind=scope: BẮT BUỘC non-empty. List FEAT IDs thuộc scope.
+features:
+  - FEAT-EXAMPLE-001
+  - FEAT-EXAMPLE-002
+
+# Bridge AC của từng feature → checklist → TC trong scope. Có thể prefix ac bằng feature ID khi cần disambiguate.
+coverage_matrix:
+  - ac: FEAT-EXAMPLE-001.AC-1
+    checklist_item: "1"
+    case_ids: [TC-SCOPE-EXAMPLE-LIFECYCLE-001]
+    status: covered
+  - ac: FEAT-EXAMPLE-002.AC-3
+    checklist_item: "3"
+    case_ids: [TC-SCOPE-EXAMPLE-LIFECYCLE-002]
+    status: covered
+
+# E2E / integration cases. Layer ưu tiên e2e-api / integration / repo / contract.
+cases:
+  - id: TC-SCOPE-EXAMPLE-LIFECYCLE-001
+    title: "<E2E: chain feature-001 → feature-002 qua real transport>"
+    maps_to:
+      ac: FEAT-EXAMPLE-001.AC-1
+      checklist_item: "1"
+    layer: e2e-api                         # e2e-api | integration | repo | contract
+    priority: high
+    behavior: unchanged
+    behavior_meta:
+      cr_id: null
+      since: null
+      remove_after: null
+    acceptance_step_refs:
+      - FEAT-EXAMPLE-001.step1
+      - FEAT-EXAMPLE-002.step1
+    test_method: "ExampleLifecycleE2ETest.createsActivatesAndPropagatesEvent"
+    preconditions: |
+      - DB schema: ${SERVICE_CODE}_test (isolated từ dev data)
+      - Event topic/queue prefix: test.${SERVICE_CODE}.*
+      - Cache key prefix: test:${SERVICE_CODE}:*
+    steps: |
+      1. Gọi entrypoint (HTTP/event) với payload happy path
+      2. Verify response/ack thành công
+      3. Verify entity persisted với status=ACTIVE
+      4. Verify outbox event published
+      5. Verify consumer downstream nhận event (in-memory consumer assertion)
+    expected: |
+      - Response/ack thành công, body/payload match schema
+      - DB: 1 row mới với status=ACTIVE
+      - Outbox: 1 event với eventType="example.created"
+      - Cache populated (key matching prefix, nếu có)
+    evidence: "build output `ExampleLifecycleE2ETest: <n> passed`"
+    notes: "E2E chạy qua test base class/harness theo stack, tag integration"
+
+# Exception path cross-feature.
+negative_cases:
+  - id: TC-SCOPE-EXAMPLE-LIFECYCLE-101
+    title: "Rollback toàn chain khi feature-002 fail"
+    maps_to:
+      ac: FEAT-EXAMPLE-002.AC-5
+      checklist_item: "8"
+    layer: integration
+    priority: high
+    behavior: unchanged
+    acceptance_step_refs: [FEAT-EXAMPLE-002.step5]
+    test_method: "ExampleLifecycleE2ETest.rollsBackWhenDownstreamFails"
+    preconditions: "Stub downstream service trả lỗi"
+    steps: "Trigger chain; expect rollback toàn bộ entity + outbox không emit"
+    expected: "DB không có row, outbox empty, alert fired qua log keyword"
+    evidence: null
+
+# Residual: TC không thể implement trong scope hiện tại.
+residual_cases:
+  - id: TC-SCOPE-EXAMPLE-LIFECYCLE-005
+    title: "Verify downstream cross-boundary partner consumer"
+    reason: "Cần real partner instance + cross-boundary topology, không cover trong scope boundary alone"
+    risk: "Multi-boundary fan-out behavior chưa verify được local"
+    mitigation: "Manual smoke theo checklist khi deploy staging"
+    track_in: "QA backlog item QA-EXAMPLE-YYYY-MM"
