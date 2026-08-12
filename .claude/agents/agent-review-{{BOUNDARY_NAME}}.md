@@ -5,6 +5,7 @@ tools: [Read, Grep, Glob, Bash, Write]
 model: sonnet
 group: REVIEW_GROUP
 owned_boundary: cross-boundary
+owned_paths: ["docs/review/**", "docs/handoffs/**", "feature_list.json"]
 ---
 
 # agent-review-{{BOUNDARY_NAME}}

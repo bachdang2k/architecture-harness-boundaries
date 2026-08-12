@@ -32,6 +32,7 @@ require_dir docs/exec-plans/completed
 ./scripts/validate-feature-list
 
 ./scripts/lint
+python3 scripts/lint-architecture.py
 ./scripts/test
 
 lines=$(wc -l < process_agent.md | tr -d ' ')

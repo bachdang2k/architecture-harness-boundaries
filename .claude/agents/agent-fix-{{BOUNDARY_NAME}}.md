@@ -5,6 +5,7 @@ tools: [Read, Write, Edit, Bash, Grep, Glob]
 model: sonnet
 group: FIX_GROUP
 owned_boundary: {{BOUNDARY_NAME}}
+owned_paths: ["src/main/java/{{base/package/path}}/**", "src/test/java/{{base/package/path}}/**", "feature_list.json"]
 ---
 
 # agent-fix-{{BOUNDARY_NAME}}

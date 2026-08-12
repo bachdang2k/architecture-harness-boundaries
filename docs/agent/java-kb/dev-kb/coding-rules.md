@@ -343,14 +343,22 @@ target không nói gì — mặc định vẫn là HEX-2/HEX-6 strict (port bắ
 
 | # | KHÔNG làm | Rule |
 |---|-----------|------|
-| H1 | Consumer/Scheduler/Controller gọi thẳng Repository/JPA (bỏ qua Handler) | HEX-2 |
-| H2 | Domain import Spring/JPA/broker/Redis/HTTP (annotation framework trong domain) | HEX-3 |
+| H1 | Consumer/Scheduler/Controller gọi thẳng Repository/JPA (bỏ qua Handler) | HEX-2 — lint gate `scripts/lint-architecture.py` FAIL build |
+| H2 | Domain import Spring/JPA/broker/Redis/HTTP (annotation framework trong domain) | HEX-3 — lint gate `scripts/lint-architecture.py` FAIL build |
 | H3 | Command dùng chung cho nhiều business intent (`if source == X/Y`) | HEX-8 |
 | H4 | Query có side-effect (write/publish/external mutate) | HEX-9 |
-| H5 | JPA Entity đi ra khỏi infrastructure | HEX-4 |
+| H5 | JPA Entity đi ra khỏi infrastructure (hoặc bị import từ layer khác) | HEX-4 — lint gate `scripts/lint-architecture.py` FAIL build |
 | H6 | Message/Request DTO đi vào domain (hoặc application) | HEX-5 |
 | H7 | Handler chứa `if/else` theo source để xử lý nhiều intent | HEX-8 |
-| H8 | Message broker publish trực tiếp trong domain | HEX-14 |
+| H8 | Message broker publish trực tiếp trong domain | HEX-14 (nửa "domain không import broker" đã cover bởi H2/lint-architecture) |
+| H9 | Naming banned-term (`Helper`/`Util(s)`/`Manager`/`Common`/`Base`/`Process`/`Handle`/`Data`/`Impl`) làm phần phân biệt duy nhất, không kèm domain context | HEX-17 — lint gate `scripts/lint-naming` (qua `scripts/lint`) FAIL build |
+| H10 | Layer import sai chiều (domain phụ thuộc bất kỳ layer nào; application import interfaces; infrastructure import interfaces) | HEX-1 — lint gate `scripts/lint-architecture.py` FAIL build |
+
+`scripts/lint-architecture.py` (static text scan, không cần build — xem docstring script cho scope
+chính xác, chỉ implement cho stack `java`) enforce H1/H2/H5/H10 (HEX-1/2/3/4) tự động, chạy như 1
+phần `scripts/agent-check`. Các rule Hexagonal còn lại (HEX-5/9/13/14 phần return-type, HEX-6/7/8/
+11/12/15/16) cần phân tích sâu hơn import-scan (return type, method body) — vẫn do `review-agent`
+(LLM judgment) verify.
 
 **Câu chốt cho agent:**
 > Code phải bám business intent, không bám broker/external API cụ thể.

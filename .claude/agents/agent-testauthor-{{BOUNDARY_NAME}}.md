@@ -5,6 +5,7 @@ tools: [Read, Write, Edit, Bash, Grep, Glob]
 model: sonnet
 group: TEST_GROUP
 owned_boundary: test
+owned_paths: ["src/test/java/{{base/package/path}}/**", "feature_list.json"]
 ---
 
 # agent-testauthor-{{BOUNDARY_NAME}}

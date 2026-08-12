@@ -27,6 +27,7 @@
       "Bash(scripts/agent-check:*)",
       "Bash(scripts/test:*)",
       "Bash(scripts/lint:*)",
+      "Bash(scripts/lint-architecture.py:*)",
       "Bash(scripts/format:*)",
       "Bash(scripts/sync-skills:*)",
       "Bash(scripts/check-doc-lifecycle:*)",
@@ -54,6 +55,62 @@
           {
             "type": "command",
             "command": "python3 ${CLAUDE_PROJECT_DIR}/scripts/hooks/check_agent_dispatch.py",
+            "async": false
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ${CLAUDE_PROJECT_DIR}/scripts/hooks/pretooluse-boundary-block.py",
+            "async": false
+          }
+        ]
+      },
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ${CLAUDE_PROJECT_DIR}/scripts/hooks/pretooluse-design-changelog-skip.py",
+            "async": false
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ${CLAUDE_PROJECT_DIR}/scripts/hooks/posttooluse-naming-lint.py",
+            "async": false
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ${CLAUDE_PROJECT_DIR}/scripts/hooks/sessionstart.py",
+            "async": false
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ${CLAUDE_PROJECT_DIR}/scripts/hooks/precompact.py",
             "async": false
           }
         ]
