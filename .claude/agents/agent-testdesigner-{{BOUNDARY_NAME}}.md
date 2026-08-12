@@ -5,6 +5,7 @@ tools: [Read, Write, Edit, Grep, Glob]
 model: opus
 group: TEST_GROUP
 owned_boundary: {{BOUNDARY_NAME}}
+owned_paths: ["docs/test-cases/**", "feature_list.json"]
 ---
 
 # agent-testdesigner-{{BOUNDARY_NAME}}

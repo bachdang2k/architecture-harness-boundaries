@@ -57,6 +57,41 @@ multi-step workflow). Level 1 ở đây là code-touch trigger.
 **Boundary-specific files**: xem subsection "Source-of-Truth Map → Ví dụ boundary này" bên dưới để biết các
 file cụ thể cho boundary hiện tại.
 
+| Layer package/import (interfaces/application/domain/infrastructure, stack java) | Lint gate `scripts/lint-architecture.py` (HEX-1/2/3/4 — layer direction, domain purity, JpaEntity confinement) — chạy như 1 phần `scripts/agent-check`. Chỉ implement cho stack `java`; golang/nextjs chưa có ruleset verify (xem docstring script) |
+
+### Context Economy — đọc `design/**/*.md` hiệu quả
+
+`design/**/*.md` (CHARTER/MANIFEST/HLD/domain-model/contracts/BR/feat) luôn kết thúc bằng section
+`## N. Change log` — audit trail lịch sử từng lần sửa, có file chiếm tới ~30% dung lượng. Không cần
+load phần này khi chỉ đọc kiến trúc hiện hành.
+
+**Kỷ luật đọc** (ý tưởng port từ `learn-adlc-architect` qua `api-messaging-gen-service`):
+1. **Grep trước** — tìm dòng liên quan theo keyword/section trước khi Read cả file.
+2. **Read có `limit`** — bỏ qua Change Log khi chỉ cần nội dung kiến trúc hiện hành.
+3. **Cần bản ghi thay đổi GẦN NHẤT** (không cần cả lịch sử) → tail cuối file (`offset` gần cuối,
+   `limit: 10`) thay vì đọc nguyên section Change Log.
+4. **Cần cả lịch sử có chủ đích** → Read hẹp đúng section Change Log (`offset`/`limit` quanh đó).
+
+**Enforcement**: PreToolUse hook `scripts/hooks/pretooluse-design-changelog-skip.py` (matcher
+`Read`, registered `.claude/settings.json`) block Read `design/**/*.md` không có `limit` — trả về
+dòng Change Log thật + gợi ý `limit`/`offset` cụ thể theo cả 4 case trên. Có `limit` rõ ràng →
+pass. File không có Change Log section → pass.
+
+### Runtime Hooks (tự động, `.claude/settings.json`)
+
+| Hook | Cung cấp |
+|---|---|
+| `PreToolUse Agent` | Chặn `subagent_type` sai boundary (`check_agent_dispatch.py`) |
+| `PreToolUse Edit\|Write\|MultiEdit` | Chặn ghi ngoài `owned_paths` của sub-agent đang chạy (`pretooluse-boundary-block.py`) |
+| `PreToolUse Read` | Chặn Read `design/**/*.md` không `limit` — ép bỏ qua/tail Change Log (`pretooluse-design-changelog-skip.py`) |
+| `PostToolUse Edit\|Write\|MultiEdit` | Chạy naming-lint đúng stack ngay sau khi sửa file `.java`/`.go`/`.ts`/`.tsx` — fast-feedback banned-term (`posttooluse-naming-lint.py`) |
+| `SessionStart` | In pipeline snapshot (`feature_list.json`) + `stack` đã resolve (nếu có) + entry mới nhất `process_agent.local.md` (`sessionstart.py`) |
+| `PreCompact` | Pin pipeline snapshot + "Hướng dẫn session tiếp theo" + doc_drift note vào compaction summary (`precompact.py`) |
+
+Tất cả hook trên **read-only advisory hoặc block-only** — không tự sửa file, không tự set
+`pipeline_status`. Hook block sai → sửa root cause (frontmatter `owned_paths`, banned-term, v.v.),
+không bypass.
+
 ### Source-of-Truth Hierarchy — CHARTER + HLD/contracts là canonical
 
 Thứ tự ưu tiên khi xác định hành vi nghiệp vụ / contract:
@@ -123,6 +158,13 @@ Nếu bạn được spawn bởi Claude Code Agent tool (sub-agent — file đ�
    Bước 1 trong agent definition). Mention path trong system prompt KHÔNG = auto-load.
 4. **Boundary isolation vẫn áp dụng**: nếu agent definition khai báo `owned_boundary: <X>`, bạn không
    được modify file ngoài package/folder thuộc boundary `<X>`.
+   **Enforcement (Claude Code)**: PreToolUse hook `scripts/hooks/pretooluse-boundary-block.py`
+   (matcher `Edit|Write|MultiEdit`, registered trong `.claude/settings.json`) auto-block Edit/Write
+   ngoài `owned_paths` khai trong frontmatter agent (`.claude/agents/agent-*.md`). Dùng field
+   `agent_type` mà Claude Code đưa vào hook payload khi tool call chạy trong sub-agent (KHÔNG có
+   field này ở main session → main session không bị hook này gate). Agent chưa khai `owned_paths`
+   trong frontmatter → fail-open (không gate), không phải "owns nothing". Codex/Gemini/other: agent
+   self-discipline đọc rule này (không có `agent_type` payload tương đương).
 5. **Mandatory Read Triggers + Source-of-Truth Map** áp dụng cho mọi sub-agent, gồm cả Level 0 Stack
    Resolver.
 

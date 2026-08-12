@@ -165,3 +165,22 @@ Helper, Util, Utils, Manager, Common, Base, Process, Handle, Data, Impl
 identifier, fail nếu match mà KHÔNG kèm domain verb/noun rõ nghĩa (heuristic: prefix trước banned term
 dài đủ để coi là domain context thật). Có mode `--report-only` cho brownfield (code sẵn có) — chỉ báo
 cáo, không block. Chi tiết implementation: [../../../../scripts/java/lint-naming.py](../../../../scripts/java/lint-naming.py).
+
+### Exact-ban — filler word đứng MỘT MÌNH (ported từ api-messaging-gen-service)
+
+Ngoài suffix ban ở trên (`Helper`/`Util(s)`/...), script còn có 1 cơ chế thứ 2 — **exact-match,
+case-insensitive, tuyệt đối không allowlist**: các filler word sau bị CẤM khi CHÍNH LÀ toàn bộ tên
+field/local var/method param/catch-variable (không phải suffix — có domain qualifier ghép vào thì
+PASS):
+
+```
+context, ctx, tx, temp, tmp, obj, val, info, str, num, arr, list, map, item, items,
+result, res, resp, req, params, args, opts, flag, state, entry, meta, misc, stuff, thing
+```
+
+**Ví dụ FAIL**: `String context;`, `void handle(AcceptMessageCommand req)`, `catch (Exception temp)`.
+**Ví dụ PASS** (ghép domain noun — không phải exact-match): `requestContext`, `walletTxId`,
+`acceptedItems`. **Ngoại lệ hẹp duy nhất**: `args` trong đúng `public static void main(String[] args)`.
+
+Scan phủ method parameter + catch-clause variable (ngoài class/field/local-var/method name qua
+`DECL_PATTERN` hiện có) — xem `scripts/java/lint-naming.py` (`SIGNATURE_RE`/`CATCH_RE`).
